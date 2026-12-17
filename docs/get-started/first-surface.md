@@ -20,7 +20,7 @@ service's `build.sbt`:
 
 ```scala
 resolvers += "ankka" at "https://maven.ankka.cloud"
-libraryDependencies += "cloud.ankka" %% "ankka-surface" % "0.1.0"
+libraryDependencies += "cloud.ankka" %% "ankka-surface" % "0.2.0"
 ```
 
 The library is built against ankka `0.21.0`, and a Scala library and the platform it runs on must
