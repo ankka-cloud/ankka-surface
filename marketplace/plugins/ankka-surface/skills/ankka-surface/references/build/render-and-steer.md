@@ -12,7 +12,7 @@ A renderer subscribes and draws; a steering device also calls `move` and `say`.
 The device package is `ankka-surface` on npm:
 
 ```bash
-npm install ankka-surface@0.1.0
+npm install ankka-surface@0.2.0
 ```
 
 It carries the same version as the Scala module it speaks to.
