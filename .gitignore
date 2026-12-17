@@ -1,0 +1,10 @@
+target/
+.bsp/
+.metals/
+.idea/
+.DS_Store
+node_modules/
+device/dist/
+__pycache__/
+.venv/
+device/dist-pack/

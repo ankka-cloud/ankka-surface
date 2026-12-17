@@ -1,0 +1,298 @@
+name: release
+
+# A tag is a release, and only a tag publishes anything. `v0.1.0` publishes four things:
+#
+#   release-page   the tag's GitHub release, with generated notes
+#   library        the Scala module to https://maven.ankka.cloud, signed: cloud.ankka:ankka-surface_3
+#   device         the device package to npm: ankka-surface
+#   marketplace    the documentation as a Claude Code plugin, to ankka-cloud/ankka-marketplace
+#
+# The documentation site is not here: docs.yml publishes it, at the same tag.
+#
+# A tag with a hyphen (v0.2.0-rc.1) is a pre-release: it gets the release page, marked as one, and
+# nothing else. Nothing reaches a registry, because nothing published can be replaced.
+#
+# What has to exist outside this repository, once (docs/contributing/releasing.md):
+#   PGP_SECRET, PGP_PASSPHRASE, RELEASE_APP_PRIVATE_KEY and the variable RELEASE_APP_CLIENT_ID
+#       the organisation's, given to this repository: the signing key, and the ankka-release GitHub App,
+#       which pushes to ankka-cloud/maven and ankka-cloud/ankka-marketplace (release-access.yml)
+#   this workflow as the trusted publisher of ankka-surface on npm, in the environment npm
+#
+# Maven Central is a second destination for the library, off until the repository variable
+# PUBLISH_TO_CENTRAL is `true`; it takes the same files, with the portal's user token in
+# SONATYPE_USERNAME and SONATYPE_PASSWORD.
+#
+# The version is the tag's and comes from git, never from a file: sbt-dynver reads it, the device
+# package and the plugin say 0.0.0 in the tree and are given the version in the job's own checkout.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  access:
+    # Before anything is published: the secrets are set and the app may push where this release pushes.
+    uses: ./.github/workflows/release-access.yml
+    secrets: inherit
+
+  release-page:
+    # A re-run finds the release and leaves it.
+    needs: access
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME exists"
+          else
+            prerelease=()
+            [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "ankka-surface $version" --generate-notes "${prerelease[@]}"
+          fi
+
+  library:
+    # The one Scala module, signed, to https://maven.ankka.cloud: the files of ankka-cloud/maven, served by
+    # GitHub Pages. The root project carries `publish / skip`. The release is built and signed
+    # once into a directory, which is then pushed; the job ends when every file is served.
+    needs: access
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # dynver needs the tags
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - uses: ./.github/actions/maven-central-mirror
+      - name: The version is the tag's, from a clean tree, or nothing is published
+        run: |
+          set -euo pipefail
+          git update-index -q --refresh
+          git diff-index --quiet HEAD -- || { echo "::error::working tree is dirty; dynver would build a -SNAPSHOT, not a release"; git status --porcelain; exit 1; }
+          version="${GITHUB_REF_NAME#v}"
+          # sbt ends its output with a terminal escape and no newline, even to a pipe, so the last
+          # line is not the version: the escapes are taken out and the line that is shaped like a
+          # version is the one read.
+          built="$(sbt -batch -error -Dsbt.log.noformat=true -Dsbt.supershell=false 'print surface/version' </dev/null \
+            | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | tr -d '\r' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | tail -1 | tr -d '[:space:]' || true)"
+          [ "$built" = "$version" ] || { echo "::error::the build's version is '$built', not the tag's '$version'"; exit 1; }
+      # A published version never changes, so a re-run of the tag asks first and publishes nothing again.
+      - name: Is this version already published?
+        id: published
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          url="https://maven.ankka.cloud/cloud/ankka/ankka-surface_3/$version/ankka-surface_3-$version.pom"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)
+          echo "$url -> $code"
+          if [ "$code" = "200" ]; then
+            echo "::notice::$version is already on maven.ankka.cloud; not publishing it again"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+      # What is about to become permanent is tested here, not only on the pull request that led to
+      # the tag. The HTTP suite starts a throwaway Postgres; Docker is on the runner.
+      - run: sbt test
+        if: steps.published.outputs.published != 'true'
+      # ci-release imports the key and runs publishSigned, which `surface.release.local` points at a
+      # directory (build.sbt), and then the command named here, whose default would upload to Central.
+      - name: Build and sign the release
+        if: steps.published.outputs.published != 'true'
+        env:
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+          PGP_SECRET: ${{ secrets.PGP_SECRET }}
+          CI_SONATYPE_RELEASE: version
+        run: sbt "-Dsurface.release.local=$RUNNER_TEMP/release" ci-release
+      - name: The one module and nothing else
+        if: steps.published.outputs.published != 'true'
+        run: |
+          set -euo pipefail
+          # A second would be a name published for good.
+          modules="$(find "$RUNNER_TEMP/release" -name '*.pom' | sed 's|.*/\(ankka-[a-z-]*\)_3-.*|\1|' | sort | tr '\n' ' ')"
+          [ "$modules" = "ankka-surface " ] || { echo "::error::the release holds '$modules'"; exit 1; }
+      - name: A token for ankka-cloud/maven
+        id: token
+        if: steps.published.outputs.published != 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ankka-cloud
+          repositories: maven
+          permission-contents: write
+      - name: Publish to maven.ankka.cloud
+        if: steps.published.outputs.published != 'true'
+        env:
+          MAVEN_REPO_TOKEN: ${{ steps.token.outputs.token }}
+        run: .github/maven-publish.sh "$RUNNER_TEMP/release" "ankka-surface ${GITHUB_REF_NAME#v}"
+      - name: Upload the same files to Maven Central
+        if: steps.published.outputs.published != 'true' && vars.PUBLISH_TO_CENTRAL == 'true'
+        env:
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        run: .github/central-upload.sh "$RUNNER_TEMP/release" ankka-surface ankka-surface_3 "${GITHUB_REF_NAME#v}"
+
+  device:
+    # The device package to npm, as `ankka-surface`. The version is `version` in
+    # device/package.json: 0.0.0 in the tree, written here from the tag.
+    #
+    # No token: npm trusts this workflow directly (trusted publishing, OIDC): owner `ankka-cloud`,
+    # repository `ankka-surface`, workflow `release.yml`, environment `npm`, with `npm publish` allowed.
+    # Node 24 because trusted publishing needs npm 11.5.1 or later.
+    #
+    # It waits for the library: the two halves speak one contract, and a release whose Scala half
+    # was never published should not exist on npm either. A version can never be uploaded
+    # to npm twice, so the smoke test is the last point at which a release can be withdrawn, and the
+    # `npm view` guard lets a re-run of the tag finish what a cancelled run left.
+    needs: library
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/ankka-surface
+    permissions:
+      contents: read
+      id-token: write   # the OIDC token npm verifies
+    defaults:
+      run:
+        working-directory: device
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Write the version, test, build, pack
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          npm version "$version" --no-git-tag-version
+          grep -q "\"version\": \"$version\"" package.json
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          mkdir -p dist-pack && npm pack --pack-destination dist-pack
+          ls -l dist-pack
+          test -f "dist-pack/ankka-surface-$version.tgz" || { echo "::error::the tarball is not versioned as the tag"; exit 1; }
+      - name: The tarball installs on its own and is the release it claims to be
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # An empty project with only the tarball: no checkout on the path, so a file the tarball
+          # does not carry fails here and not on a consumer's first `npm install ankka-surface`.
+          mkdir "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke" && npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE/device/dist-pack/ankka-surface-$version.tgz" --no-save --ignore-scripts
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            import { SurfaceModel, SurfaceError, applyMove, eventData } from 'ankka-surface';
+            const installed = JSON.parse(readFileSync('node_modules/ankka-surface/package.json', 'utf8')).version;
+            if (installed !== '$version') { console.error('the installed version is', installed); process.exit(1) }
+            for (const [name, value] of Object.entries({ SurfaceModel, SurfaceError, applyMove, eventData }))
+              if (typeof value !== 'function') { console.error(name, 'is', typeof value); process.exit(1) }
+            console.log('ankka-surface', installed)"
+      - name: Publish, unless this version is already on npm
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "ankka-surface@$version" version >/dev/null 2>&1; then
+            echo "ankka-surface@$version is already on npm; nothing to publish"
+            exit 0
+          fi
+          # `./`, not a bare relative path: npm reads `dist-pack/x.tgz` as the GitHub shorthand
+          # `owner/repo`. A spec is a file only when it starts with `./`, `../`, `/` or `~/`.
+          npm publish "./dist-pack/ankka-surface-$version.tgz" --access public
+
+  marketplace:
+    # The Claude Code marketplace is ankka-cloud/ankka-marketplace, one plugin per project.
+    # This job clones it, replaces `plugins/ankka-surface/` with the rendered plugin, writes this
+    # project's entry into the manifest's `plugins` list without touching the others, and pushes an
+    # ordinary commit — never a force push, which would erase the other projects' plugins. The
+    # manifest's name, owner and description, and the README, are ankka's, published by ankka's own
+    # release.
+    #
+    # It pushes as the ankka-release GitHub App (release-access.yml), because the workflow's own token has
+    # no access to another repository.
+    needs: access
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # With credentials persisted, git would use the workflow's own token for every github.com
+          # URL and the push below would authenticate as github-actions[bot] and be refused.
+          persist-credentials: false
+          fetch-depth: 0   # the check reads the release tags (docs/release-patterns.txt)
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          python-version: "3.12"
+      # The committed plugin must be the one the pages render to: a stale plugin is a failed
+      # release, not a stale marketplace.
+      - run: uv run --project tools/docs docs check
+      - name: A token for ankka-cloud/ankka-marketplace
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ankka-cloud
+          repositories: ankka-marketplace
+          permission-contents: write
+      - env:
+          RELEASE_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          remote="https://x-access-token:${RELEASE_TOKEN}@github.com/ankka-cloud/ankka-marketplace.git"
+          # The plugin's version is the release whose documentation it carries: 0.0.0 in the tree,
+          # written here, so no tracked file is rewritten by the build.
+          sed -i "s/\"version\": \"0.0.0\"/\"version\": \"$version\"/" marketplace/plugins/ankka-surface/.claude-plugin/plugin.json
+          grep -n "\"version\": \"$version\"" marketplace/plugins/ankka-surface/.claude-plugin/plugin.json
+          # A full clone, not --depth 1: when another project's release lands between the clone and the push,
+          # the retry rebases, and git refuses to push a tag from a shallow clone across that boundary.
+          git clone "$remote" "$RUNNER_TEMP/marketplace"
+          cd "$RUNNER_TEMP/marketplace"
+          git config user.name "ankka-surface release"
+          git config user.email "release@ankka-surface.invalid"
+          rm -rf plugins/ankka-surface
+          mkdir -p plugins
+          cp -R "$GITHUB_WORKSPACE/marketplace/plugins/ankka-surface" plugins/ankka-surface
+          # The entry is the plugin's own manifest, as the marketplace lists it; every other entry is
+          # another project's and is kept as found. The list is sorted so the file is the same
+          # whichever project released last.
+          entry="$(jq -c '{name, source: ("./plugins/" + .name), description, version}' plugins/ankka-surface/.claude-plugin/plugin.json)"
+          jq --argjson entry "$entry" \
+            '.plugins = ([.plugins[] | select(.name != $entry.name)] + [$entry] | sort_by(.name))' \
+            .claude-plugin/marketplace.json > "$RUNNER_TEMP/manifest.json"
+          mv "$RUNNER_TEMP/manifest.json" .claude-plugin/marketplace.json
+          jq . .claude-plugin/marketplace.json
+          git add -A
+          # A re-run of the tag finds the marketplace already holding this version: nothing to
+          # commit, and that is success.
+          if git diff --cached --quiet; then
+            echo "the marketplace already holds ankka-surface $version"
+          else
+            git commit -m "ankka-surface $version"
+            # Another project's release may have pushed since the clone; rebase onto it and try again.
+            for attempt in 1 2 3; do
+              git push "$remote" HEAD:main && break
+              [ "$attempt" = 3 ] && exit 1
+              git pull --rebase "$remote" main
+            done
+          fi
+          git tag -f "ankka-surface-${GITHUB_REF_NAME}"
+          git push --force "$remote" "ankka-surface-${GITHUB_REF_NAME}"
