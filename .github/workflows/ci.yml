@@ -37,9 +37,12 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Every commit of a pull request, and its title, is a Conventional Commit.
+  # Every commit of a pull request, and its title, is a Conventional Commit. Dependabot's are not
+  # checked: it writes `build(deps): Bump ...` with a capital it has no setting for, and a grouped
+  # update's title runs past 72 characters. Whoever merges one retitles it `build(deps): bump ...`,
+  # since the title becomes the squash commit on main.
   commits:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     env:
       TITLE: ${{ github.event.pull_request.title }}
