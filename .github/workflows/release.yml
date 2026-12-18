@@ -237,7 +237,7 @@ jobs:
           # URL and the push below would authenticate as github-actions[bot] and be refused.
           persist-credentials: false
           fetch-depth: 0   # the check reads the release tags (docs/release-patterns.txt)
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
       # The committed plugin must be the one the pages render to: a stale plugin is a failed
