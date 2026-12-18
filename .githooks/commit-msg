@@ -9,7 +9,8 @@
 # under 72 characters. The body and footers are free, except that a breaking change says what breaks
 # and how to migrate in a `BREAKING CHANGE:` footer. Messages git writes itself (merges, fixup! and
 # squash! commits, `git revert`'s "Revert ...") pass unchanged. `--no-verify` bypasses it, as with any
-# hook; the `commits` job in `.github/workflows/ci.yml` runs the same check over a pull request.
+# hook; the `commits` job in `.github/workflows/ci.yml` runs the same check over a pull request, except
+# Dependabot's, which are retitled when merged.
 set -eu
 
 msg="$1"
