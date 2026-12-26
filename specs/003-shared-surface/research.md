@@ -63,10 +63,10 @@ and the three in its second are the person's; the rest are the plan's.
   read. An absent field and `null` read the same in the contract. A suite decodes a `Moved` event
   and a `Surface` row written without the fields, so the claim is tested and not assumed.
 - **Alternatives**: A new event (`MovedBy`): lost, one move is one event (001 R1).
-- **To verify in the build**: that ankka's `Codecs.serializer` reads a JSON object lacking a
-  defaulted field, and what it writes for `None` (absent or `null`); the contract allows either.
-  Read ankka's entity documentation (the `ankka-entities` skill, "change a stored event") before
-  touching the case classes.
+- **Verified in the build**: ankka's `docs/build/serialization.md` allows both adding an optional
+  field and adding one with a default to a stored type: an old value lacks the field and reads as
+  absent. The Scala SDK omits a field equal to its declared default, so a `None` steerer is absent
+  from what is written, not `null`. `SurfaceEntitySuite` reads the JSON v0.2.0 wrote.
 
 ## R8. The interpreter is told the steerer without breaking the seam
 

@@ -11,7 +11,7 @@ final case class Pending(kind: String, fields: Map[String, String])
 /**
  * One request on the rail, with the surface as it stood once the request was applied. `utterance`
  * names the utterance the request came from, when the device said; the moves of one utterance share
- * one entry.
+ * one entry. `steerer` is who made the move, when it said.
  */
 final case class RailEntry(
     text: String,
@@ -19,15 +19,26 @@ final case class RailEntry(
     anchor: Option[Anchor],
     modifiers: Map[String, String],
     at: Instant,
-    utterance: Option[String] = None
+    utterance: Option[String] = None,
+    steerer: Option[String] = None
 )
 
-/** A device showing the surface. */
-final case class Showing(device: String, deviceClass: String, room: Boolean, since: Instant)
+/** A device showing the surface; `steerer` is whose device it is, when it said. */
+final case class Showing(
+    device: String,
+    deviceClass: String,
+    room: Boolean,
+    since: Instant,
+    steerer: Option[String] = None
+)
 
 /**
- * The representation of what a person last asked for. Field names are the contract
+ * The representation of what was last asked for. Field names are the contract
  * (`specs/001-surface/contracts/surface-http.md`): a renderer in any language reads this JSON.
+ *
+ * `owner` is whoever or whatever the consumer says holds the surface, a person or a group.
+ * `movedBy` is the steerer of the last move, and none when that move named none. Both are names and
+ * nothing more: the library compares neither with anything.
  */
 final case class Surface(
     id: String,
@@ -39,7 +50,8 @@ final case class Surface(
     pending: Option[Pending],
     rail: List[RailEntry],
     showing: List[Showing],
-    version: Long
+    version: Long,
+    movedBy: Option[String] = None
 ):
   private def next: Surface = copy(version = version + 1)
 
@@ -103,7 +115,8 @@ final case class Open(owner: String, shape: Option[String], at: Instant)
  * (`clearAnchor` wins), then each `clearModifiers` key removed and each `modifiers` entry set, then
  * the pending (`clearPending` wins), then the request put on the rail. `utterance` names the
  * utterance a request came from, so the moves made while one is still being heard share one rail
- * entry.
+ * entry. `steerer` names whoever or whatever makes the move; it is kept with the move and is not
+ * one of its parts, so a move naming only a steerer names nothing.
  */
 final case class Move(
     shape: Option[String] = None,
@@ -115,7 +128,8 @@ final case class Move(
     clearPending: Boolean = false,
     request: Option[String] = None,
     at: Instant = Instant.EPOCH,
-    utterance: Option[String] = None
+    utterance: Option[String] = None,
+    steerer: Option[String] = None
 ):
   def namesNothing: Boolean =
     shape.isEmpty && anchor.isEmpty && !clearAnchor && modifiers.isEmpty &&
@@ -124,8 +138,16 @@ final case class Move(
   def withRequest(text: String): Move                = copy(request = Some(text))
   def at(instant: Instant): Move                     = copy(at = instant)
   def fromUtterance(utterance: Option[String]): Move = copy(utterance = utterance)
+  def bySteerer(steerer: Option[String]): Move       = copy(steerer = steerer)
 
-final case class Show(device: String, deviceClass: String, room: Boolean, at: Instant)
+/** `steerer` is whose device is showing the surface, when it says. */
+final case class Show(
+    device: String,
+    deviceClass: String,
+    room: Boolean,
+    at: Instant,
+    steerer: Option[String] = None
+)
 final case class Hide(device: String, at: Instant)
 final case class Close(at: Instant)
 

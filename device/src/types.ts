@@ -17,14 +17,17 @@ export type RailEntry = {
   at: string;
   /** The utterance the request came from, when the device said; one entry per utterance. */
   utterance?: string | null;
+  /** Who made the move, when it said. */
+  steerer?: string | null;
 };
 
-/** A device's record on the surface. */
-export type Showing = { device: string; deviceClass: string; room: boolean; since: string };
+/** A device's record on the surface; `steerer` is whose device it is, when it said. */
+export type Showing = { device: string; deviceClass: string; room: boolean; since: string; steerer?: string | null };
 
-/** What a person last asked for. `opened` false means every other field is empty. */
+/** What was last asked for. `opened` false means every other field is empty. */
 export type Surface = {
   id: string;
+  /** Whoever or whatever the consumer says holds the surface: a person or a group. */
   owner: string;
   opened: boolean;
   shape: string;
@@ -34,6 +37,8 @@ export type Surface = {
   rail: RailEntry[];
   showing: Showing[];
   version: number;
+  /** The steerer of the last move; null or absent when it named none. */
+  movedBy?: string | null;
 };
 
 export type Open = { owner: string; shape?: string };
@@ -50,11 +55,13 @@ export type Move = {
   request?: string;
   /** Names the utterance a request came from, so its moves share one rail entry. */
   utterance?: string;
+  /** Whoever or whatever makes the move. Kept with it, and not one of its parts. */
+  steerer?: string;
 };
 
-export type Say = { text: string; utterance?: string };
+export type Say = { text: string; utterance?: string; steerer?: string };
 
-export type Show = { device: string; deviceClass: string; room?: boolean };
+export type Show = { device: string; deviceClass: string; room?: boolean; steerer?: string };
 
 export type Hide = { device: string };
 

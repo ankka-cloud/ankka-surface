@@ -224,3 +224,24 @@ class SurfaceEntitySuite extends munit.FunSuite:
     kit.call(Surfaces.move)(Move(shape = Some("item"), request = Some("two"), at = t(2))): Unit
     assertEquals(kit.currentState.rail.map(_.text), List("two", "one"))
   }
+
+  test("events and a surface written before steerers still read, with no steerer anywhere") {
+    // As v0.2.0 wrote them.
+    val written = List(
+      """{"type":"Opened","owner":"trevor","shape":"home","at":"2026-11-13T09:00:00Z"}""",
+      """{"type":"Moved","move":{"shape":"shelf","request":"r","at":"2026-11-13T09:00:01Z","utterance":"u-1"}}""",
+      """{"type":"ShowingStarted","showing":{"device":"phone-1","deviceClass":"phone","room":false,"since":"2026-11-13T09:00:02Z"}}"""
+    )
+    val folded = written
+      .map(json => Surfaces.eventSerializer.fromBytes(json.getBytes("UTF-8")))
+      .foldLeft(Surface.empty("s-1"))(_.applyEvent(_, vocabulary.railLength))
+    val state = Surfaces.stateSerializer.fromBytes(
+      """{"id":"s-1","owner":"trevor","opened":true,"shape":"shelf","anchor":null,"modifiers":{},"pending":null,"rail":[{"text":"r","shape":"shelf","anchor":null,"modifiers":{},"at":"2026-11-13T09:00:01Z","utterance":"u-1"}],"showing":[{"device":"phone-1","deviceClass":"phone","room":false,"since":"2026-11-13T09:00:02Z"}],"version":3}"""
+        .getBytes("UTF-8")
+    )
+    assertEquals(folded, state)
+    assertEquals(folded.version, 3L)
+    assertEquals(folded.movedBy, None)
+    assertEquals(folded.rail.map(_.steerer), List(None))
+    assertEquals(folded.showing.map(_.steerer), List(None))
+  }

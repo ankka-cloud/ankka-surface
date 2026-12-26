@@ -11,14 +11,14 @@ thing it checks is false?"). Break the behaviour once, watch it go red, put it b
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the baseline is green before any change: `just check`, `sbt test`, and `cd device && npm ci && npm run typecheck && npm test`; record any failure that predates this feature in `specs/003-shared-surface/research.md` under a `## Baseline` heading
-- [ ] T002 Read ankka's rules for changing a stored event or state type (the `ankka-entities` skill or `../ankka/docs/`, at the version in `project/Dependencies.scala`) and record under research.md R7 in `specs/003-shared-surface/research.md` whether `Codecs.serializer` reads an object lacking a defaulted field and what it writes for `None` (absent or `null`)
+- [X] T001 Confirm the baseline is green before any change: `just check`, `sbt test`, and `cd device && npm ci && npm run typecheck && npm test`; record any failure that predates this feature in `specs/003-shared-surface/research.md` under a `## Baseline` heading
+- [X] T002 Read ankka's rules for changing a stored event or state type (the `ankka-entities` skill or `../ankka/docs/`, at the version in `project/Dependencies.scala`) and record under research.md R7 in `specs/003-shared-surface/research.md` whether `Codecs.serializer` reads an object lacking a defaulted field and what it writes for `None` (absent or `null`)
 
 ## Phase 2: Foundational (the records every story reads)
 
-- [ ] T003 Add the optional fields, last and defaulted to `None`, in `surface/src/main/scala/ankka/surface/Surface.scala`: `Move.steerer`, `RailEntry.steerer`, `Showing.steerer`, `Show.steerer` (each `Option[String]`) and `Surface.movedBy: Option[String]`; add `Move.bySteerer(steerer: Option[String]): Move`; keep `Surface.empty` and every existing call site compiling; update the scaladoc of `Surface` and `Move` to say owner (a person or a group) and steerer
-- [ ] T004 [P] Add the same fields to `device/src/types.ts`: `Move.steerer?`, `Say.steerer?`, `Show.steerer?`, `RailEntry.steerer: string | null`, `Showing.steerer: string | null`, `Surface.movedBy: string | null`, each read as absent-or-null
-- [ ] T005 Add to `surface/src/test/scala/ankka/surface/SurfaceEntitySuite.scala` a test that a `Moved` event, a `ShowingStarted` event and a `Surface` state serialized without the new fields (literal JSON as v0.2.0 wrote it, through the companion's serializers) still decode and fold to a surface with `movedBy` empty and no steerer on its rail or showings (FR-013); red if a new field is made required
+- [X] T003 Add the optional fields, last and defaulted to `None`, in `surface/src/main/scala/ankka/surface/Surface.scala`: `Move.steerer`, `RailEntry.steerer`, `Showing.steerer`, `Show.steerer` (each `Option[String]`) and `Surface.movedBy: Option[String]`; add `Move.bySteerer(steerer: Option[String]): Move`; keep `Surface.empty` and every existing call site compiling; update the scaladoc of `Surface` and `Move` to say owner (a person or a group) and steerer
+- [X] T004 [P] Add the same fields to `device/src/types.ts`: `Move.steerer?`, `Say.steerer?`, `Show.steerer?`, `RailEntry.steerer?: string | null`, `Showing.steerer?: string | null`, `Surface.movedBy?: string | null`, each read as absent-or-null
+- [X] T005 Add to `surface/src/test/scala/ankka/surface/SurfaceEntitySuite.scala` a test that a `Moved` event, a `ShowingStarted` event and a `Surface` state serialized without the new fields (literal JSON as v0.2.0 wrote it, through the companion's serializers) still decode and fold to a surface with `movedBy` empty and no steerer on its rail or showings (FR-013); red if a new field is made required
 
 **Checkpoint**: both halves compile with the new fields and nothing behaves differently.
 
