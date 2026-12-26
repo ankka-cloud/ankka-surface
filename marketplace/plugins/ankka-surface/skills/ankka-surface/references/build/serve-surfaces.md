@@ -105,7 +105,49 @@ The same holds for a steerer. A move, a say, a hear and a show may each name one
 keeps the name without checking that the caller is that steerer or may steer at all. On a surface
 several people steer, a consumer that relies on who made a move puts its own route in front of the
 endpoint and sets `steerer` there from the signed-in caller, rather than trusting the one a device
-sends.
+sends:
+
+```scala
+/** Moves and says under the name of the signed-in caller, whatever steerer the body names. */
+final class SteeredEndpoint(
+    val acl: Acl,
+    client: ComponentClient,
+    interpreter: Interpreter,
+    clock: Clock = Clock.systemUTC()
+) extends HttpEndpoint("/steered"):
+
+  private given JsonValueCodec[MoveBody] = Codecs.make[MoveBody]
+  private given JsonValueCodec[SayBody]  = Codecs.make[SayBody]
+  private given JsonValueCodec[Surface]  = Codecs.make[Surface]
+  private given JsonValueCodec[Said]     = Codecs.make[Said]
+
+  private def surface(id: String) = client.forEventSourcedEntity(EntityId(id))
+
+  postBody("/{id}/moves") { (id: String, body: MoveBody) =>
+    val move = body.toMove(clock.instant()).bySteerer(Some(principal.subject))
+    surface(id).call(Surfaces.move).invoke(move)
+  }
+
+  postBody("/{id}/say") { (id: String, body: SayBody) =>
+    val caller = Some(principal.subject)
+    val before = surface(id).call(Surfaces.get).invoke()
+    interpreter.interpret(before, body.text, caller) match
+      case Interpretation.Understood(move) =>
+        val whole = move
+          .withRequest(body.text)
+          .at(clock.instant())
+          .fromUtterance(body.utterance)
+          .bySteerer(caller)
+        Said(understood = true, None, surface(id).call(Surfaces.move).invoke(whole))
+      case Interpretation.NotUnderstood(reason) =>
+        Said(understood = false, Some(reason), before)
+  }
+```
+
+A move goes to the surface entity with `bySteerer`. A say goes to the interpreter first, told the same
+caller, and the move it makes is sent with the words as its request. A hear and a show follow the same
+two shapes. The library's own endpoint takes any steerer it is sent, so its ACL must not admit the
+callers these routes are for.
 
 ## Replace the clock
 
