@@ -79,21 +79,26 @@ the first focus key. [Declare a vocabulary](../build/declare-a-vocabulary.md) ex
 ```scala
 trait Interpreter:
   def interpret(surface: Surface, text: String): Interpretation
+  def interpret(surface: Surface, text: String, steerer: Option[String]): Interpretation =
+    interpret(surface, text)
 
 enum Interpretation:
   case Understood(move: Move)
   case NotUnderstood(reason: String)
 ```
 
+The endpoint calls the method that takes the steerer. An interpreter that does not care who spoke
+writes only the first.
+
 ## Records
 
 | Type | Fields |
 |---|---|
-| `Surface` | `id`, `owner`, `opened`, `shape`, `anchor: Option[Anchor]`, `modifiers: Map[String, String]`, `pending: Option[Pending]`, `rail: List[RailEntry]`, `showing: List[Showing]`, `version: Long` |
+| `Surface` | `id`, `owner`, `opened`, `shape`, `anchor: Option[Anchor]`, `modifiers: Map[String, String]`, `pending: Option[Pending]`, `rail: List[RailEntry]`, `showing: List[Showing]`, `version: Long`, `movedBy: Option[String]` |
 | `Anchor` | `kind`, `id` |
 | `Pending` | `kind`, `fields: Map[String, String]` |
-| `RailEntry` | `text`, `shape`, `anchor`, `modifiers`, `at: Instant`, `utterance: Option[String]` |
-| `Showing` | `device`, `deviceClass`, `room: Boolean`, `since: Instant` |
+| `RailEntry` | `text`, `shape`, `anchor`, `modifiers`, `at: Instant`, `utterance: Option[String]`, `steerer: Option[String]` |
+| `Showing` | `device`, `deviceClass`, `room: Boolean`, `since: Instant`, `steerer: Option[String]` |
 | `Focus` | `id`, `device`, `fields: Map[String, String]`, `at: Instant`, `version: Long` |
 
 `Surface.empty(id)` is a surface nobody opened. `surface.applyMove(move, railLength)` is the fold of
@@ -104,15 +109,15 @@ one move, leaving the version alone.
 | Type | Fields |
 |---|---|
 | `Open` | `owner`, `shape: Option[String]`, `at` |
-| `Move` | `shape`, `anchor`, `clearAnchor`, `modifiers`, `clearModifiers: List[String]`, `pending`, `clearPending`, `request: Option[String]`, `at`, `utterance: Option[String]`; every field defaults to empty |
-| `Show` | `device`, `deviceClass`, `room`, `at` |
+| `Move` | `shape`, `anchor`, `clearAnchor`, `modifiers`, `clearModifiers: List[String]`, `pending`, `clearPending`, `request: Option[String]`, `at`, `utterance: Option[String]`, `steerer: Option[String]`; every field defaults to empty |
+| `Show` | `device`, `deviceClass`, `room`, `at`, `steerer: Option[String]` |
 | `Hide` | `device`, `at` |
 | `Close` | `at` |
 | `SetFocus` | `device`, `fields`, `at` |
 
 Every command carries its time. The endpoint stamps it from its clock; a consumer calling the entity
-directly stamps its own. `Move` has `withRequest(text)`, `at(instant)` and `fromUtterance(utterance)`
-to set those three.
+directly stamps its own. `Move` has `withRequest(text)`, `at(instant)`, `fromUtterance(utterance)` and
+`bySteerer(steerer)` to set those four.
 
 ## Events
 

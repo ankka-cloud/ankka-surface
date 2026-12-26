@@ -37,6 +37,7 @@ test("applyMove applies every part in the contract's order and puts the request 
       modifiers: { order: "newest", time: "week", colour: "red" },
       at,
       utterance: null,
+      steerer: null,
     },
   ]);
   assert.equal(after.version, 7, "version belongs to the server");
@@ -83,4 +84,25 @@ test("the moves of one utterance share one rail entry; a new utterance or none p
   const four = applyMove(three, { shape: "item", request: "typed" }, at);
   assert.deepEqual(four.rail.map((e) => e.text), ["typed", "why", "newcastle"]);
   assert.equal(four.rail[0]?.utterance, null);
+});
+
+test("applyMove keeps the steerer: on the surface for the last move, on the rail for the request", () => {
+  const one = applyMove(surface(), { shape: "shelf", request: "one", steerer: "ana" }, at);
+  assert.equal(one.movedBy, "ana");
+  const two = applyMove(one, { shape: "item", request: "two", steerer: "ben" }, at);
+  assert.equal(two.movedBy, "ben");
+  assert.deepEqual(two.rail.map((e) => [e.text, e.steerer]), [["two", "ben"], ["one", "ana"]]);
+  // The surface describes its last move exactly: one that names no steerer clears it.
+  const three = applyMove(two, { shape: "home" }, at);
+  assert.equal(three.movedBy, null);
+});
+
+test("a request that replaces its utterance's entry replaces the steerer with it", () => {
+  const one = applyMove(surface(), { request: "new", utterance: "u-1", steerer: "ana" }, at);
+  const two = applyMove(one, { request: "newcastle", utterance: "u-1", steerer: "ben" }, at);
+  assert.deepEqual(two.rail.map((e) => [e.text, e.steerer]), [["newcastle", "ben"]]);
+});
+
+test("a move naming a steerer and no part names nothing", () => {
+  assert.throws(() => applyMove(surface(), { steerer: "ana" }, at), Error);
 });

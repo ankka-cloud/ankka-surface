@@ -5,8 +5,26 @@ The words the features, the spec and the code use for one thing each.
 ### surface
 
 The representation of what a person last asked for, held on the server as an event sourced entity.
-It has a shape, may have an anchor, carries modifiers, may hold a pending act, keeps a rail, lists
-the devices showing it, and has a version.
+It has an owner and a shape, may have an anchor, carries modifiers, may hold a pending act, keeps a
+rail, names the steerer of its last move, lists the devices showing it, and has a version.
+
+### owner
+
+Whoever or whatever the consumer says holds a surface: a person or a group. A name
+alone; the library compares it with nothing.
+Avoid: holder
+
+### steerer
+
+Whoever or whatever makes a move, by a name the consumer gives: a person, or the
+consumer's own agent. A move, the words said or heard and a showing may each name one; the library
+records the name and never decides who may steer.
+
+### journal
+
+The record of everything that happened to a surface, in order: its opening, each move
+whole, each showing started and stopped, its close. What the surface is rebuilt from, and what a
+consumer's own projections read.
 
 ### shape
 
@@ -30,7 +48,8 @@ committing it is the consumer's own route, never the surface's.
 
 ### move
 
-One change to the surface, with as many parts as it names, applied together.
+One change to the surface, with as many parts as it names, applied together, kept with the steerer
+it named.
 
 ### request
 
@@ -74,7 +93,8 @@ How a device renders: phone, laptop, tv, or whatever the vocabulary names.
 
 ### showing
 
-A device's record on the surface, with its class and whether it is in a room.
+A device's record on the surface, with its class, whether it is in a room, and the steerer whose
+device it is when it named one.
 
 ### room
 
@@ -98,5 +118,5 @@ To delete a surface, freeing its id.
 ## Everyday words
 
 answer, bad, clearing, conflict, found, given, heard, hides, holds, home, keys, kinds, length, made,
-names, newest, nothing, owner, reads, reason, refused, removed, restarts, said, service, sets,
-streaming, told, turns, twice, understands, understood
+names, newest, nothing, order, reads, reason, refused, removed, restarts, said, says, service, sets,
+streaming, told, turns, twice, understands, understood, what

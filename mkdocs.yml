@@ -4,7 +4,7 @@
 # docs-index.json and the agent skill — is rendered from the same tree by
 # `uv run --project tools/docs docs build`. See docs/contributing/documentation.md.
 site_name: ankka-surface
-site_description: A surface is what a person last asked for, held on the server as an ankka entity, so every device a person has renders the same thing, any of them can steer it, and moving between devices is opening the app.
+site_description: A surface is what a person last asked for, held on the server as an ankka entity, so every device a person has renders the same thing, any of them can steer it, and moving between devices is opening the app; a group can share one, with each move kept with who made it.
 site_url: https://surface.ankka.cloud/
 repo_url: https://github.com/ankka-cloud/ankka-surface
 repo_name: ankka-cloud/ankka-surface

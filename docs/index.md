@@ -11,7 +11,8 @@ A surface is the representation of what a person last asked for: a shape, the th
 few modifiers, an act begun and not committed, the last few requests, and the devices showing it. It
 is held on the server as an [ankka](https://docs.ankka.cloud/) event sourced entity, so every device
 a person has renders the same thing, any of them can change it, and moving from a laptop to a phone
-to a television is opening the app there.
+to a television is opening the app there. A group can hold one too, steered by several people or by an
+agent beside them, with each move kept with who made it.
 
 ## Why the server holds it
 

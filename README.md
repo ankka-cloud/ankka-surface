@@ -12,7 +12,9 @@ about, a few modifiers, an act begun and not committed, the last requests, and t
 it. It is held on the server as an [ankka](https://github.com/ankka-cloud/ankka) event
 sourced entity, so that every device a person has renders the same thing, any of them can change
 it, and moving from a laptop to a phone to a television is opening the app. A device renders the
-surface and steers it; the server interprets what the person said and holds the result.
+surface and steers it; the server interprets what the person said and holds the result. A surface may
+also be held by a group and steered by several people, or by an agent beside them: each move is kept
+with who made it.
 
 Two halves, one contract (`specs/001-surface/contracts/surface-http.md`):
 
@@ -69,8 +71,9 @@ and refusal. `hear` is the interpreter alone, nothing persisted, for words a dev
 of or has not finished hearing; a `say` names the utterance its words came from, and the rail
 keeps one entry per utterance. Focus is where the attention is, beside the surface: a key value
 entity, the latest value only, for a room device to follow a thumb. The interpreter is a seam: from the surface as it stands and the words a
-person said, a move, or a reason there is none. It never acts past the surface: an act it hears
-becomes `pending`, and committing it is the consumer's own route.
+person said, and who said them when the device names a steerer, a move, or a reason there is none.
+It never acts past the surface: an act it hears becomes `pending`, and committing it is the
+consumer's own route.
 
 ## On a device
 

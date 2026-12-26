@@ -15,14 +15,17 @@ near-synonym in everyday speech, the entry says which word is not used for it.
 
 - **Surface**: the representation of what a person last asked for, held on the server as an event
   sourced entity. It has a shape, may have an anchor, carries modifiers, may hold a pending act,
-  keeps a rail, lists the devices showing it, and has a version. Not a screen, a page or a view.
+  keeps a rail, names the steerer of its last move, lists the devices showing it, and has a version.
+  Not a screen, a page or a view.
+- **Owner**: whoever or whatever the consumer says holds a surface: a person or a group. A name alone;
+  the library compares it with nothing. Not a holder.
 - **Shape**: what the surface is showing, named by the consumer's vocabulary: a shelf, an item, a
   result. Not a screen: the same shape renders differently on each device class.
 - **Anchor**: the thing the shape is about, by kind and id: a theme, a market, a person. The
   vocabulary names the kinds.
 - **Modifier**: a named qualifier on the shape, by key and value: a time, an order, a stance. The
   vocabulary names the keys. Not a filter or a parameter.
-- **Pending**: an act the person has begun and not committed, held on the surface so every device
+- **Pending**: an act someone has begun and not committed, held on the surface so every device
   shows it. Committing it is the consumer's own route, never the surface's.
 - **Version**: a counter on the surface, up by one on every change recorded, by which a renderer
   orders what it is given.
@@ -34,6 +37,10 @@ near-synonym in everyday speech, the entry says which word is not used for it.
 
 - **Move**: one change to the surface, with as many parts as it names, applied together. Not an
   update, a patch or a navigation.
+- **Steerer**: whoever or whatever makes a move, by a name the consumer gives: a person, or the
+  consumer's own agent. The library records the name and never decides who may steer.
+- **Journal**: the record of everything that happened to a surface, in order. The surface is rebuilt
+  from it, and a consumer's own projections read it.
 - **Request**: the words a person said or typed that led to a move, kept on the rail.
 - **Rail**: the last few requests, newest first, each with the surface it left; the way back. Not a
   history: it keeps only its length.
@@ -51,7 +58,8 @@ near-synonym in everyday speech, the entry says which word is not used for it.
 
 - **Device**: anything rendering a surface, named by an id of its own and a device class.
 - **Device class**: how a device renders: phone, laptop, tv, or whatever the vocabulary names.
-- **Showing**: a device's record on the surface, with its class and whether it is in a room.
+- **Showing**: a device's record on the surface, with its class, whether it is in a room, and the
+  steerer whose device it is when it named one.
 - **Room**: a device setting that marks it as showing the surface where others can see. A renderer
   hides what is personal.
 - **Renderer**: the consumer's code that draws a surface on one device class. The library ships none.

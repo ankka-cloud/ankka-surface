@@ -348,3 +348,103 @@ test("focus throws when the lane is off", async () => {
   await m.connect();
   assert.throws(() => m.focus({ card: "m1" }), /focus lane is off/);
 });
+
+test("a device given a steerer names it on what it shows, moves, says and hears", async () => {
+  const { m, calls } = model(
+    [
+      { status: 200, body: surface({ version: 3 }) },
+      { status: 200, body: surface({ version: 4 }) },
+      { status: 200, body: surface({ version: 5, shape: "item", movedBy: "ana" }) },
+      { status: 200, body: { understood: true, reason: null, surface: surface({ version: 6 }) } },
+      { status: 200, body: { understood: true, reason: null, move: { shape: "item" } } },
+    ],
+    { steerer: "ana" },
+  );
+  await m.connect();
+  const seen: Array<[string | null | undefined, string | null | undefined, string]> = [];
+  m.subscribe((s, source) => seen.push([s?.movedBy, s?.rail[0]?.steerer, source]));
+
+  const moving = m.move({ shape: "item", request: "r" });
+  // The local fold names the steerer before the server has answered.
+  assert.deepEqual(seen, [["ana", "ana", "local"]]);
+  await moving;
+  await m.say("newcastle", "u-1");
+  await m.hear("newcastle");
+
+  assert.deepEqual(
+    calls.slice(1).map((call) => [call.url, call.body]),
+    [
+      [`${base}/s1/show`, { device: "d1", deviceClass: "phone", room: false, steerer: "ana" }],
+      [`${base}/s1/moves`, { shape: "item", request: "r", steerer: "ana" }],
+      [`${base}/s1/say`, { text: "newcastle", utterance: "u-1", steerer: "ana" }],
+      [`${base}/s1/hear`, { text: "newcastle", steerer: "ana" }],
+    ],
+  );
+});
+
+test("a move that names its own steerer keeps it over the device's", async () => {
+  const { m, calls } = model([{ status: 200, body: surface({ version: 4 }) }], { steerer: "ana" });
+  await m.move({ shape: "item", steerer: "ben" });
+  assert.deepEqual(calls[0]?.body, { shape: "item", steerer: "ben" });
+});
+
+test("a device given no steerer sends what it always sent", async () => {
+  const { m, calls } = model([
+    { status: 200, body: surface({ version: 3 }) },
+    { status: 200, body: surface({ version: 4 }) },
+    { status: 200, body: surface({ version: 5 }) },
+    { status: 200, body: { understood: true, reason: null, surface: surface({ version: 6 }) } },
+    { status: 200, body: { understood: true, reason: null, move: null } },
+  ]);
+  await m.connect();
+  await m.move({ shape: "item" });
+  await m.say("newcastle");
+  await m.hear("newcastle");
+  for (const call of calls.slice(1)) assert.equal("steerer" in (call.body as object), false, call.url);
+});
+
+/** A connected model at version 3, whose next move is answered only when `answer` is called. */
+async function moving(answered: { status: number; body: unknown }) {
+  let answer!: () => void;
+  const gate = new Promise<void>((resolve) => (answer = resolve));
+  const { fetch } = fakeFetch([
+    { status: 200, body: surface({ version: 3 }) },
+    { status: 200, body: surface({ version: 3 }) },
+    answered,
+  ]);
+  const gated = (async (input: string, init?: RequestInit) => {
+    if (input.endsWith("/moves")) await gate;
+    return fetch(input, init);
+  }) as typeof globalThis.fetch;
+  const { m } = model([], { fetch: gated, steerer: "ana" });
+  await m.connect();
+  return { m, answer, sent: m.move({ shape: "item" }) };
+}
+
+test("a late answer to this device's move does not replace another steerer's newer one", async () => {
+  const mine = surface({ version: 4, shape: "item", movedBy: "ana" });
+  const { m, answer, sent } = await moving({ status: 200, body: mine });
+  FakeEventSource.last.emit("row", { key: "s1", row: surface({ version: 5, shape: "shelf", movedBy: "ben" }) });
+  answer();
+  // The caller is still told what its own move left.
+  assert.equal((await sent).version, 4);
+  assert.deepEqual([m.surface?.version, m.surface?.movedBy], [5, "ben"]);
+});
+
+test("a refused move does not put an older surface back over another steerer's newer one", async () => {
+  const { m, answer, sent } = await moving({ status: 400, body: "no" });
+  FakeEventSource.last.emit("row", { key: "s1", row: surface({ version: 5, movedBy: "ben" }) });
+  answer();
+  await assert.rejects(sent, SurfaceError);
+  assert.deepEqual([m.surface?.version, m.surface?.movedBy], [5, "ben"]);
+});
+
+test("a surface closed while a move is on its way stays gone, whatever the move is answered", async () => {
+  for (const answered of [{ status: 200, body: surface({ version: 4 }) }, { status: 409, body: "no" }]) {
+    const { m, answer, sent } = await moving(answered);
+    FakeEventSource.last.emit("removed", { key: "s1" });
+    answer();
+    await sent.catch(() => undefined);
+    assert.equal(m.surface, null);
+  }
+});

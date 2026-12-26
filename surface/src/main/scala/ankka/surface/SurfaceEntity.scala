@@ -27,6 +27,8 @@ final class SurfaceEntity(context: EventSourcedEntityContext, vocabulary: Vocabu
   def move(move: Move): Effect[Surface] =
     if !currentState.opened then effects.error("surface is not opened", ErrorCode.Conflict)
     else if move.namesNothing then effects.error("a move names nothing")
+    else if move.steerer.exists(_.isBlank) then
+      effects.error("a steerer needs a name", ErrorCode.BadRequest)
     else
       vocabulary.refuse(move) match
         case Some(word) => effects.error(s"the vocabulary has no $word", ErrorCode.BadRequest)
@@ -40,10 +42,14 @@ final class SurfaceEntity(context: EventSourcedEntityContext, vocabulary: Vocabu
         s"the vocabulary has no device class '${show.deviceClass}'",
         ErrorCode.BadRequest
       )
+    else if show.steerer.exists(_.isBlank) then
+      effects.error("a steerer needs a name", ErrorCode.BadRequest)
     else
       effects
         .persist(
-          SurfaceEvent.ShowingStarted(Showing(show.device, show.deviceClass, show.room, show.at))
+          SurfaceEvent.ShowingStarted(
+            Showing(show.device, show.deviceClass, show.room, show.at, show.steerer)
+          )
         )
         .thenReplyState
 

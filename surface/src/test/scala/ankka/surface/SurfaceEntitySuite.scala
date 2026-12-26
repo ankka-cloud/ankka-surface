@@ -224,3 +224,156 @@ class SurfaceEntitySuite extends munit.FunSuite:
     kit.call(Surfaces.move)(Move(shape = Some("item"), request = Some("two"), at = t(2))): Unit
     assertEquals(kit.currentState.rail.map(_.text), List("two", "one"))
   }
+
+  test("events and a surface written before steerers still read, with no steerer anywhere") {
+    // As v0.2.0 wrote them.
+    val written = List(
+      """{"type":"Opened","owner":"trevor","shape":"home","at":"2026-11-13T09:00:00Z"}""",
+      """{"type":"Moved","move":{"shape":"shelf","request":"r","at":"2026-11-13T09:00:01Z","utterance":"u-1"}}""",
+      """{"type":"ShowingStarted","showing":{"device":"phone-1","deviceClass":"phone","room":false,"since":"2026-11-13T09:00:02Z"}}"""
+    )
+    val folded = written
+      .map(json => Surfaces.eventSerializer.fromBytes(json.getBytes("UTF-8")))
+      .foldLeft(Surface.empty("s-1"))(_.applyEvent(_, vocabulary.railLength))
+    val state = Surfaces.stateSerializer.fromBytes(
+      """{"id":"s-1","owner":"trevor","opened":true,"shape":"shelf","anchor":null,"modifiers":{},"pending":null,"rail":[{"text":"r","shape":"shelf","anchor":null,"modifiers":{},"at":"2026-11-13T09:00:01Z","utterance":"u-1"}],"showing":[{"device":"phone-1","deviceClass":"phone","room":false,"since":"2026-11-13T09:00:02Z"}],"version":3}"""
+        .getBytes("UTF-8")
+    )
+    assertEquals(folded, state)
+    assertEquals(folded.version, 3L)
+    assertEquals(folded.movedBy, None)
+    assertEquals(folded.rail.map(_.steerer), List(None))
+    assertEquals(folded.showing.map(_.steerer), List(None))
+  }
+
+  private def by(name: String): Option[String] = Some(name)
+
+  test("a move is kept with the steerer who made it") {
+    val s = opened()
+      .call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ana")))
+      .replyValue
+    assertEquals((s.shape, s.version, s.movedBy), ("shelf", 2L, by("ana")))
+  }
+
+  test("a move naming no steerer is kept with none, whoever made the one before it") {
+    val kit = opened()
+    val _   = kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ana")))
+    val s   = kit.call(Surfaces.move)(Move(shape = Some("item"), at = t(2))).replyValue
+    assertEquals((s.shape, s.version, s.movedBy), ("item", 3L, None))
+  }
+
+  test("showing and hiding leave the last move's steerer as it was") {
+    val kit = opened()
+    val _   = kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ana")))
+    val _   = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(2)))
+    assertEquals(kit.currentState.movedBy, by("ana"))
+    val _ = kit.call(Surfaces.hide)(Hide("phone-1", t(3)))
+    assertEquals(kit.currentState.movedBy, by("ana"))
+  }
+
+  test("a move naming a blank steerer is refused and changes nothing") {
+    val kit = opened()
+    List("", "  ").foreach { blank =>
+      val result =
+        kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by(blank)))
+      assertEquals(result.error.code, ErrorCode.BadRequest)
+      assert(result.errorMessage.contains("steerer"), result.errorMessage)
+      assertEquals(result.events, Vector.empty)
+    }
+    assertEquals((kit.currentState.shape, kit.currentState.version), ("home", 1L))
+  }
+
+  test("a move naming a steerer and no part names nothing") {
+    val result = opened().call(Surfaces.move)(Move(at = t(1), steerer = by("ana")))
+    assertEquals(result.error.code, ErrorCode.BadRequest)
+    assert(result.errorMessage.contains("names nothing"), result.errorMessage)
+  }
+
+  test("each request on the rail names the steerer who made it") {
+    val kit = opened()
+    val _ = kit.call(Surfaces.move)(
+      Move(shape = Some("shelf"), request = Some("one"), at = t(1), steerer = by("ana"))
+    )
+    val _ = kit.call(Surfaces.move)(
+      Move(shape = Some("item"), request = Some("two"), at = t(2), steerer = by("ben"))
+    )
+    assertEquals(
+      kit.currentState.rail.map(e => (e.text, e.steerer)),
+      List(("two", by("ben")), ("one", by("ana")))
+    )
+  }
+
+  test("a request that replaces its utterance's entry replaces the steerer with it") {
+    val kit = opened()
+    def say(text: String, steerer: String, n: Int) =
+      kit.call(Surfaces.move)(
+        Move(request = Some(text), at = t(n), utterance = Some("u-1"), steerer = by(steerer))
+      ): Unit
+    say("new", "ana", 1)
+    say("newcastle", "ben", 2)
+    assertEquals(
+      kit.currentState.rail.map(e => (e.text, e.steerer)),
+      List(("newcastle", by("ben")))
+    )
+  }
+
+  test("the journal keeps every move with its steerer") {
+    val kit = opened()
+    val _   = kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ana")))
+    val _   = kit.call(Surfaces.move)(Move(shape = Some("item"), at = t(2), steerer = by("ben")))
+    val _   = kit.call(Surfaces.move)(Move(shape = Some("home"), at = t(3)))
+    assertEquals(
+      kit.allEvents.collect { case SurfaceEvent.Moved(m) => (m.shape, m.steerer) },
+      Vector((Some("shelf"), by("ana")), (Some("item"), by("ben")), (Some("home"), None))
+    )
+  }
+
+  test("moves by two steerers are both kept, in the order they were made") {
+    val kit = opened()
+    val _   = kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ana")))
+    val s = kit
+      .call(Surfaces.move)(
+        Move(modifiers = Map("time" -> "this weekend"), at = t(2), steerer = by("ben"))
+      )
+      .replyValue
+    assertEquals(
+      (s.shape, s.modifiers, s.version, s.movedBy),
+      ("shelf", Map("time" -> "this weekend"), 3L, by("ben"))
+    )
+  }
+
+  test("a steerer is compared with nothing: the owner and one who is not both move the surface") {
+    val kit = EventSourcedTestKit.of(Surfaces, "s-1")
+    val _   = kit.call(Surfaces.open)(Open("ana", None, t0))
+    val other =
+      kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ben")))
+    assertEquals(other.replyValue.movedBy, by("ben"))
+    val owner =
+      kit.call(Surfaces.move)(Move(shape = Some("item"), at = t(2), steerer = by("ana")))
+    assertEquals((owner.replyValue.movedBy, owner.replyValue.version), (by("ana"), 3L))
+  }
+
+  test("a device showing a surface names the steerer whose device it is") {
+    val kit = opened()
+    val _   = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(1), by("ana")))
+    val _   = kit.call(Surfaces.show)(Show("tv-lounge", "tv", true, t(2)))
+    assertEquals(
+      kit.currentState.showing.map(s => s.device -> s.steerer).toMap,
+      Map("phone-1" -> by("ana"), "tv-lounge" -> None)
+    )
+    // One device has one showing: another steerer on the same device takes it over.
+    val _ = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(3), by("ben")))
+    assertEquals(
+      kit.currentState.showing.filter(_.device == "phone-1").map(_.steerer),
+      List(by("ben"))
+    )
+  }
+
+  test("a showing naming a blank steerer is refused and changes nothing") {
+    val kit    = opened()
+    val result = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(1), by(" ")))
+    assertEquals(result.error.code, ErrorCode.BadRequest)
+    assert(result.errorMessage.contains("steerer"), result.errorMessage)
+    assertEquals(result.events, Vector.empty)
+    assertEquals(kit.currentState.showing, Nil)
+  }
