@@ -81,6 +81,24 @@ test("the documentation's device steers a surface it had to open", async () => {
   assert.equal(model.surface?.version, 3);
 });
 
+test("the documentation's device names whose it is", async () => {
+  FakeEventSource.reset();
+  const { fetch, calls } = fakeFetch([{ status: 200, body: surface({ version: 2, shape: "item", movedBy: "ana" }) }]);
+  // docs:start steerer
+  const options: SurfaceModelOptions = {
+    baseUrl: "/api/surfaces",
+    id: "ada",
+    device: "phone-1",
+    deviceClass: "phone",
+    steerer: "ana",
+  };
+  // docs:end steerer
+  const model = new SurfaceModel({ ...options, fetch, EventSource: asEventSource });
+  await model.move({ shape: "item" });
+  assert.deepEqual(calls[0]!.body, { shape: "item", steerer: "ana" });
+  assert.equal(model.surface?.movedBy, "ana");
+});
+
 test("the documentation's ear says partials under one utterance and tries the alternatives", async () => {
   FakeEventSource.reset();
   const said = (understood: boolean, version: number) => ({

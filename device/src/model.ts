@@ -173,8 +173,9 @@ export class SurfaceModel {
 
   /**
    * Applies the move locally at once, by the same fold the server applies, then sends it; the
-   * server's answer replaces the local result. A refusal restores the surface as it was. The move is
-   * made by this device's steerer unless it names one itself.
+   * server's answer replaces the local result. A refusal restores the surface as it was.
+   * Neither replaces a newer surface streamed meanwhile, or brings back a closed one. The move is made
+   * by this device's steerer unless it names one itself.
    */
   async move(move: Move): Promise<Surface> {
     const named = move.steerer === undefined ? this.#named(move) : move;
@@ -182,11 +183,14 @@ export class SurfaceModel {
     if (before !== null) this.#set(applyMove(before, named, this.#now(), this.#railLength), "local");
     try {
       const surface = await this.#post<Surface>("moves", named);
-      this.#set(surface, "answer");
+      // Another steerer's later move may have been streamed first, or the surface closed: the answer
+      // is then this move's, but no longer the surface now.
+      const held = this.#surface;
+      if (held === null ? before === null : surface.version >= held.version) this.#set(surface, "answer");
       return surface;
     } catch (error) {
-      // Put back what was held; the server did not take the move.
-      if (before !== null) this.#set(before, "local");
+      // Put back what was held, unless something newer has come since; the server did not take the move.
+      if (before !== null && this.#surface?.version === before.version) this.#set(before, "local");
       throw error;
     }
   }

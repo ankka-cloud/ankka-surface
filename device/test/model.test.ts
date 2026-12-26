@@ -402,3 +402,49 @@ test("a device given no steerer sends what it always sent", async () => {
   await m.hear("newcastle");
   for (const call of calls.slice(1)) assert.equal("steerer" in (call.body as object), false, call.url);
 });
+
+/** A connected model at version 3, whose next move is answered only when `answer` is called. */
+async function moving(answered: { status: number; body: unknown }) {
+  let answer!: () => void;
+  const gate = new Promise<void>((resolve) => (answer = resolve));
+  const { fetch } = fakeFetch([
+    { status: 200, body: surface({ version: 3 }) },
+    { status: 200, body: surface({ version: 3 }) },
+    answered,
+  ]);
+  const gated = (async (input: string, init?: RequestInit) => {
+    if (input.endsWith("/moves")) await gate;
+    return fetch(input, init);
+  }) as typeof globalThis.fetch;
+  const { m } = model([], { fetch: gated, steerer: "ana" });
+  await m.connect();
+  return { m, answer, sent: m.move({ shape: "item" }) };
+}
+
+test("a late answer to this device's move does not replace another steerer's newer one", async () => {
+  const mine = surface({ version: 4, shape: "item", movedBy: "ana" });
+  const { m, answer, sent } = await moving({ status: 200, body: mine });
+  FakeEventSource.last.emit("row", { key: "s1", row: surface({ version: 5, shape: "shelf", movedBy: "ben" }) });
+  answer();
+  // The caller is still told what its own move left.
+  assert.equal((await sent).version, 4);
+  assert.deepEqual([m.surface?.version, m.surface?.movedBy], [5, "ben"]);
+});
+
+test("a refused move does not put an older surface back over another steerer's newer one", async () => {
+  const { m, answer, sent } = await moving({ status: 400, body: "no" });
+  FakeEventSource.last.emit("row", { key: "s1", row: surface({ version: 5, movedBy: "ben" }) });
+  answer();
+  await assert.rejects(sent, SurfaceError);
+  assert.deepEqual([m.surface?.version, m.surface?.movedBy], [5, "ben"]);
+});
+
+test("a surface closed while a move is on its way stays gone, whatever the move is answered", async () => {
+  for (const answered of [{ status: 200, body: surface({ version: 4 }) }, { status: 409, body: "no" }]) {
+    const { m, answer, sent } = await moving(answered);
+    FakeEventSource.last.emit("removed", { key: "s1" });
+    answer();
+    await sent.catch(() => undefined);
+    assert.equal(m.surface, null);
+  }
+});
