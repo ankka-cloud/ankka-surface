@@ -21,7 +21,8 @@ that holds one surface on one device. They speak one HTTP API.
    which then clears it with `clearPending`. Never write an interpreter that places, sends or pays.
 3. **A move is one change with several parts**, applied in the fold's order: shape, anchor
    (`clearAnchor` wins), modifiers cleared then set, pending (`clearPending` wins), then the request
-   onto the rail with the move's steerer, then `movedBy`. One move is one event and one version. Do not split a change into several moves.
+   onto the rail with the move's steerer, then `movedBy`. One move is one event and one version. Do
+   not split a change into several moves.
 4. **The version decides.** A device takes a surface from an answer or the stream only at a higher
    version than it holds. Never reorder by arrival time.
 5. **A device applies its own move locally, never a say.** `SurfaceModel.move` does it; a refusal

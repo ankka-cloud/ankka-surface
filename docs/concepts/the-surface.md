@@ -53,9 +53,9 @@ The entity, the rows view and the device all apply a move the same way, in this 
    and modifiers as they now stand and the move's steerer, and the rail is cut to its length.
 6. The **steerer**: `movedBy` becomes the move's steerer, or none when the move names none.
 
-A move that names none of the first five is refused: a steerer says who made a change and is not one. The order is the contract: the device applies its own
-moves locally by the same fold, so a change to the order would show one thing on the device and
-another on the server.
+A move that names none of the first five is refused: a steerer says who made a change and is not
+one. The order is the contract: the device applies its own moves locally by the same fold, so a
+change to the order would show one thing on the device and another on the server.
 
 ## Who made a move
 

@@ -39,7 +39,8 @@ renderer's decision, because only the consumer knows what is personal in its dom
 A device applies a move it makes itself at once, by the same fold the server applies, and then sends
 it. The person sees the change in the time it takes to draw, not in the time a round trip takes. The
 server's answer, at a higher version, replaces what was applied locally. If the server refuses the
-move, the device restores what it held before and reports the refusal.
+move, the device restores what it held before and reports the refusal. When another steerer's later
+move is streamed before either comes, the device keeps that one, because its version is higher.
 
 A say is never applied locally. The device cannot know what the interpreter will make of words, so
 it waits for the answer.

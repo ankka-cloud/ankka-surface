@@ -56,7 +56,7 @@ else.
 | `connect()` | fetches the surface, opens its stream, calls `show`, and with the lane on fetches and streams the focus; a `404` leaves `surface` null and opens nothing |
 | `disconnect()` | calls `hide`, ignoring a failure, and closes both streams |
 | `open(owner, shape?)` | opens the surface, holds the answer, and streams and shows if not connected |
-| `move(move)` | applies the move locally, sends it, and holds the answer; a refusal or a network failure restores what was held and throws |
+| `move(move)` | applies the move locally, sends it, and holds the answer; a refusal or a network failure restores what was held and throws; neither replaces a newer surface streamed meanwhile |
 | `say(text, utterance?)` | sends the words to the interpreter; holds the answer only if it is the newest say's and at a higher version |
 | `hear(text)` | the interpreter's answer for the words; nothing persisted or held |
 | `focus(fields)` | holds the focus locally at once and sends it throttled; throws when the lane is off |

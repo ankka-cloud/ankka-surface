@@ -18,11 +18,7 @@ every `hear`. The library ships none, because what words mean belongs to the con
 trait Interpreter:
   def interpret(surface: Surface, text: String): Interpretation
 
-  def interpret(
-      surface: Surface,
-      text: String,
-      @unused steerer: Option[String]
-  ): Interpretation =
+  def interpret(surface: Surface, text: String, steerer: Option[String]): Interpretation =
     interpret(surface, text)
 
 enum Interpretation:
@@ -76,13 +72,13 @@ consumer having [checked it](serve-surfaces.md#choose-the-acl).
 ## What the endpoint does with the answer
 
 - **Understood**: the endpoint sets the words as the move's `request`, the time from its clock, and
-  the say's `utterance` and `steerer`, or none where the say has none, and sends the move to the surface. The answer to the say is
-  the surface after it.
+  the say's `utterance` and `steerer`, or none where the say has none, and sends the move to the
+  surface. The answer to the say is the surface after it.
 - **Not understood**: nothing changes. The answer carries the reason and the surface as it was.
 
-So the interpreter's move needs no `request`, `at`, `utterance` or `steerer` of its own; whatever it sets there
-for a say is replaced. For a `hear` the move is returned as the interpreter made it, and nothing is
-kept.
+So the interpreter's move needs no `request`, `at`, `utterance` or `steerer` of its own; whatever it
+sets there for a say is replaced. For a `hear` the move is returned as the interpreter made it, and
+nothing is kept.
 
 ## Rules an interpreter follows
 

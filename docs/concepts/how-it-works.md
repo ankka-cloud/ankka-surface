@@ -44,11 +44,11 @@ A move goes from a device to the journal and back to every device in five steps:
 
 ## The path of a say
 
-A say is the same path with the interpreter in front of it. The endpoint reads the surface, hands it,
-the words and who said them to the consumer's interpreter, and either applies the interpreter's move with the words
-as its request, or answers that nothing was understood and why. The device does not apply a say
-locally, because it cannot know what the interpreter will make of the words.
-[The surface never acts](the-surface-never-acts.md) explains what an interpreter may and may not do.
+A say is the same path with the interpreter in front of it. The endpoint reads the surface, hands
+it, the words and who said them to the consumer's interpreter, and either applies the interpreter's
+move with the words as its request, or answers that nothing was understood and why. The device does
+not apply a say locally, because it cannot know what the interpreter will make of the words. [The
+surface never acts](the-surface-never-acts.md) explains what an interpreter may and may not do.
 
 ## What each half owns
 

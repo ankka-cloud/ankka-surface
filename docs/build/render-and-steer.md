@@ -106,8 +106,15 @@ nothing rather than fail.
 
 On a surface several people steer, give the model the steerer whose device it is:
 
+<!-- include: device/test/example.test.ts#steerer -->
 ```ts
-const model = new SurfaceModel({ ...options, steerer: "ana" });
+const options: SurfaceModelOptions = {
+  baseUrl: "/api/surfaces",
+  id: "ada",
+  device: "phone-1",
+  deviceClass: "phone",
+  steerer: "ana",
+};
 ```
 
 The model then names it on the device's showing, on everything it says and hears, and on every move.

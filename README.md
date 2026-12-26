@@ -71,8 +71,9 @@ and refusal. `hear` is the interpreter alone, nothing persisted, for words a dev
 of or has not finished hearing; a `say` names the utterance its words came from, and the rail
 keeps one entry per utterance. Focus is where the attention is, beside the surface: a key value
 entity, the latest value only, for a room device to follow a thumb. The interpreter is a seam: from the surface as it stands and the words a
-person said, and who said them when the device names a steerer, a move, or a reason there is none. It never acts past the surface: an act it hears
-becomes `pending`, and committing it is the consumer's own route.
+person said, and who said them when the device names a steerer, a move, or a reason there is none.
+It never acts past the surface: an act it hears becomes `pending`, and committing it is the
+consumer's own route.
 
 ## On a device
 
