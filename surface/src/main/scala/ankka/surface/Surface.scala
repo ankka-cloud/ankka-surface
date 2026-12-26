@@ -69,7 +69,8 @@ final case class Surface(
   /**
    * The fold of one move, in the contract's order: the shape, the anchor (`clearAnchor` wins), the
    * modifiers cleared then set, the pending (`clearPending` wins), then the request put on the rail
-   * with the surface it left. The device package applies the same fold. The version is the event's.
+   * with the surface it left and the move's steerer, then `movedBy` set to that steerer, or to none
+   * when the move names none. The device package applies the same fold. The version is the event's.
    */
   def applyMove(move: Move, railLength: Int): Surface =
     val shaped = move.shape.fold(this)(s => copy(shape = s))
@@ -81,15 +82,23 @@ final case class Surface(
     val pended =
       if move.clearPending then modified.copy(pending = None)
       else move.pending.fold(modified)(p => modified.copy(pending = Some(p)))
-    move.request.fold(pended) { text =>
-      val entry =
-        RailEntry(text, pended.shape, pended.anchor, pended.modifiers, move.at, move.utterance)
+    val railed = move.request.fold(pended) { text =>
+      val entry = RailEntry(
+        text,
+        pended.shape,
+        pended.anchor,
+        pended.modifiers,
+        move.at,
+        move.utterance,
+        move.steerer
+      )
       // A later move of the same utterance replaces the entry the earlier one made.
       val rest = pended.rail match
         case head :: tail if move.utterance.isDefined && head.utterance == move.utterance => tail
         case all                                                                          => all
       pended.copy(rail = (entry :: rest).take(railLength))
     }
+    railed.copy(movedBy = move.steerer)
 
 object Surface:
   def empty(id: String): Surface =
