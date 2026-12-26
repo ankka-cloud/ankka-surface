@@ -111,6 +111,8 @@ the surface: each showing carries its steerer; a device that names none shows as
 - A move that names no steerer is accepted and kept with none; the surface then shows no steerer
   for its last move, even when the move before it named one.
 - A steerer named as blank text is refused as a bad request and changes nothing.
+- A steerer is not a part of a move: a move that names a steerer and nothing else is refused as a
+  move naming nothing, as it is today.
 - Two steerers move at nearly the same time: both moves are recorded, in the order they arrive,
   each on top of what the one before left, each with its own steerer. Neither is refused.
 - The moves made from one utterance still share one rail entry; the entry carries the steerer of

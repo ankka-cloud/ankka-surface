@@ -81,7 +81,8 @@ and the three in its second are the person's; the rest are the plan's.
 ## R9. A say's steerer wins over one the interpreter set
 
 - **Decision**: `/say` applies the interpreter's move with the say's text as its request, the
-  say's utterance, and the say's steerer, each replacing what the interpreter's move held.
+  say's utterance, and the say's steerer, each replacing what the interpreter's move held; a say that names no steerer leaves the move with
+  none.
 - **Rationale**: The interpreter decides what is shown, not who asked; the same rule the request
   and the utterance already follow.
 

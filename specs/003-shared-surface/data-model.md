@@ -18,6 +18,8 @@ gives it. Every new field is optional; absent and `null` read the same.
 - A steerer is a name and nothing else: never compared with the owner, a list or the caller
   (FR-008).
 - A steerer that is present and blank is refused as a bad request and records nothing (FR-005).
+- A steerer is not a part of a move: a move naming a steerer and no part is refused as naming
+  nothing.
 - A move with no steerer is accepted as before and sets `movedBy` to null (FR-003, FR-004).
 - A request whose utterance is the head rail entry's replaces that entry, steerer included
   (FR-002).

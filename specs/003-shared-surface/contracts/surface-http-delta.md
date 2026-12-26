@@ -38,8 +38,8 @@ it then stands and the move's steerer, then `movedBy` set to the move's steerer.
 
 | Route | Change |
 |---|---|
-| `POST /{id}/moves` | also refuses `400` a blank `steerer` |
-| `POST /{id}/say` | `Say.steerer` is told to the interpreter and kept on the move it makes, replacing any the interpreter set; refuses `400` a blank `steerer` |
+| `POST /{id}/moves` | also refuses `400` a blank `steerer`; a move naming a `steerer` and no part still names nothing and is refused |
+| `POST /{id}/say` | `Say.steerer` is told to the interpreter and kept on the move it makes, replacing any the interpreter set, and clearing it when the say names none, as `utterance` does; refuses `400` a blank `steerer` |
 | `POST /{id}/hear` | `Say.steerer` is told to the interpreter; nothing persisted; refuses `400` a blank `steerer` |
 | `POST /{id}/show` | `Show.steerer` is kept on the device's showing; refuses `400` a blank `steerer` |
 | `GET /?owner=<owner>` | unchanged; the owner may be a group |
