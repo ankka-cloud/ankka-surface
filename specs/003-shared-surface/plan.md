@@ -63,6 +63,8 @@ which the build folds into the living contract `specs/001-surface/contracts/surf
 1. **Records** (`Surface.scala`, `device/src/types.ts`): `Move.steerer`, `RailEntry.steerer`,
    `Showing.steerer`, `Show.steerer`, each `Option[String] = None`; `Surface.movedBy:
    Option[String] = None`. Last in each case class, defaulted, as `utterance` was added in 002.
+   `Move.bySteerer(steerer)` sits beside `fromUtterance`; `Move.namesNothing` does not count the
+   steerer.
 2. **The fold** (`Surface.applyMove`, `fold.ts`): after the request is put on the rail (the entry
    carrying `move.steerer`), `movedBy` becomes `move.steerer`, absent included. No other event
    touches `movedBy`. `ShowingStarted` already carries the whole `Showing`.
