@@ -42,7 +42,7 @@ addition behind the same device API.
 - Nothing is asked of ankka. If a second consumer needs a socket, spec 028's socket route is there.
 - Authentication of the owner is the consumer's, through the endpoint's ACL; the library holds the
   owner's name and nothing else about them.
-- A second person steering one surface is not designed. One person, many devices.
+- A second person steering one surface is not designed. One person, many devices. (Designed since: 0003.)
 
 ## 0002 — Focus is a second lane, and words are heard before they are said (2026-11-13)
 
@@ -71,3 +71,34 @@ but the room device then does not follow, and following is the point.
 **Consequences.** Two more components in a consumer that wants the lane, registered beside the
 surface's two. The device's stream count doubles. A consumer's interpreter should be prefix-safe
 if it hears partials: each prefix a step towards the whole.
+
+## 0003 — A surface may be shared: steerers are recorded, not admitted (2026-12-26)
+
+**Context.** 0001 gave a surface one person and left a second one steering it undesigned: both moves
+succeeded, nothing recorded who made either, and nothing told one that the other was there. A second
+consumer holds a surface for a group, steered by its own agent and by each person present.
+
+**Decision.**
+1. A move, the words said or heard, and a showing may each name a **steerer**. The journal keeps it
+   with the move, the rail entry with the request, and the surface shows the last move's as
+   `movedBy`. The library compares the name with nothing: who may steer is the consumer's rule, in
+   front of the endpoint, as who the owner is already was.
+2. `owner` stays the word and the field, and may be a person or a group.
+3. Who is there rides on `showing`: a device may say whose it is.
+4. `movedBy` is the last move's steerer exactly. A move that names none clears it, so a renderer
+   never credits a change to someone who did not make it.
+5. The interpreter is told who spoke by a second method that hands on to the first by default, so
+   one written before this needs no change.
+6. No move is conditional on the version its steerer saw. Moves are applied in the order they
+   arrive; a stale confirmation of a pending act is refused where the act is committed, which is the
+   consumer's route.
+
+**Alternatives.** A list of steerers on the surface, with commands to admit and remove them: lost,
+because the library would enforce a rule it cannot check, the caller's identity being known only in
+front of the endpoint. Renaming `owner` to `holder`: lost, a break in the contract and the journal for
+a better word. Calling the surface's field `steerer`: lost, because it reads as the one steerer a
+shared surface does not have.
+
+**Consequences.** Every new field is optional and absent when not given, so what 0.2.0 stored and
+sends still reads. A steerer's name is only as true as the consumer's check of it. The focus is still
+one value per surface, from whichever device set it last.

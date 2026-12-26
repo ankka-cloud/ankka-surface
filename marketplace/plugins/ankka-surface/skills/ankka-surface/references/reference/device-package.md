@@ -29,6 +29,7 @@ else.
 | `id` | required | the surface's id |
 | `device` | required | this device's own id |
 | `deviceClass` | required | how this device renders: `phone`, `laptop`, `tv` or a class the vocabulary names |
+| `steerer` | none | whose device this is: named on its showing, on what it says and hears, and on every move that names no steerer of its own |
 | `room` | `false` | whether others can see this device |
 | `railLength` | `3` | the vocabulary's rail length, for the local fold |
 | `focus` | `false` | open the focus lane: stream it and let this device set it |
@@ -74,7 +75,8 @@ function applyMove(surface: Surface, move: Move, at: string, railLength?: number
 
 Applies `move` to `surface` by the fold the server applies and returns a new surface; the input is not
 changed. It leaves `version` alone, because the server owns versions. It throws on a move that names
-nothing. `at` is the time of a rail entry the move's request makes.
+nothing. `at` is the time of a rail entry the move's request makes. `movedBy` on the result is the
+move's own `steerer`, or `null`: `applyMove` knows no device, so it is `SurfaceModel` that adds one.
 
 ## SurfaceError
 

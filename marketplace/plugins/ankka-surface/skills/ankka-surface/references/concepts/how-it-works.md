@@ -29,9 +29,9 @@ A move goes from a device to the journal and back to every device in five steps:
 1. The device applies the move to the surface it holds, at once, by the same fold the server applies,
    so the person sees the change before the server answers.
 2. It posts the move to `/{id}/moves`. The endpoint stamps it with the time from its clock.
-3. The surface entity refuses the move if the surface is not opened, if the move names nothing, or if
-   it uses a word the vocabulary lacks. Otherwise it journals one `Moved` event and answers the
-   surface at its new version.
+3. The surface entity refuses the move if the surface is not opened, if the move names nothing or a
+   blank steerer, or if it uses a word the vocabulary lacks. Otherwise it journals one `Moved` event,
+   with the steerer the move named, and answers the surface at its new version.
 4. The device replaces what it applied locally with that answer.
 5. The rows view folds the event into the surface's row, and every device streaming that row is given
    it. A device takes a row only when its version is higher than the one it holds, so the device that
@@ -39,8 +39,8 @@ A move goes from a device to the journal and back to every device in five steps:
 
 ## The path of a say
 
-A say is the same path with the interpreter in front of it. The endpoint reads the surface, hands it
-and the words to the consumer's interpreter, and either applies the interpreter's move with the words
+A say is the same path with the interpreter in front of it. The endpoint reads the surface, hands it,
+the words and who said them to the consumer's interpreter, and either applies the interpreter's move with the words
 as its request, or answers that nothing was understood and why. The device does not apply a say
 locally, because it cannot know what the interpreter will make of the words.
 [The surface never acts](the-surface-never-acts.md) explains what an interpreter may and may not do.

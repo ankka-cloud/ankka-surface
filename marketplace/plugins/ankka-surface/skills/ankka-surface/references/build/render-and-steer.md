@@ -95,6 +95,22 @@ type Renderer<T> = (surface: Surface, deviceClass: DeviceClass, room: boolean) =
 Draw a word the renderer does not know, a shape or an anchor kind added since it was written, as
 nothing rather than fail.
 
+## Say whose device it is
+
+On a surface several people steer, give the model the steerer whose device it is:
+
+```ts
+const model = new SurfaceModel({ ...options, steerer: "ana" });
+```
+
+The model then names it on the device's showing, on everything it says and hears, and on every move.
+A move that names a `steerer` itself keeps its own, for a device that passes on what someone else
+chose. A renderer reads who made the last move from `surface.movedBy`, who made each request from its
+rail entry's `steerer`, and who else is there from `surface.showing`.
+
+The name is what the device says and nothing checks it. A consumer that relies on it
+[sets it on the server](serve-surfaces.md#choose-the-acl).
+
 ## Offer the way back
 
 Each entry of `surface.rail` holds a request and the shape, anchor and modifiers it left. Going back
@@ -117,4 +133,4 @@ when the page goes away:
 window.addEventListener("pagehide", () => { void model.disconnect(); });
 ```
 
-`close` deletes the surface for every device. Call it only when the person means to end it.
+`close` deletes the surface for every device. Call it only when someone means to end it.

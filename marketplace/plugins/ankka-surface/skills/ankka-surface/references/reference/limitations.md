@@ -1,6 +1,6 @@
 # Limitations
 
-> What ankka-surface does not do today - releases, authorisation of owners, more than one person per surface, sockets, interpreters that wait, and the focus lane's edges.
+> What ankka-surface does not do today - releases, authorisation of owners and steerers, conditional moves, sockets, interpreters that wait, and the focus lane's edges.
 
 Source: https://surface.ankka.cloud/reference/limitations/
 What ankka-surface does not do. Each item says what happens instead.
@@ -29,12 +29,27 @@ them with a surface's owner: the endpoint's one ACL admits a caller to every sur
 consumer that needs per-owner access puts that rule in front of the endpoint, as
 [Serve surfaces](../build/serve-surfaces.md#choose-the-acl) describes.
 
-## One person, many devices
+## A steerer is a name
 
-A surface is designed for one person steering it from many devices. Two people steering one surface
-at once both succeed: each move is applied on top of whatever the last one left, and nothing tells
-either person the other is there.
-The focus is one value per surface, from whichever device set it last.
+A move, a say, a hear and a showing may each name a steerer, and the surface keeps the name. The
+library does not check that the caller is that steerer, compare the steerer with the owner, or hold a
+list of who may steer. A consumer that needs any of these puts the rule in front of the endpoint.
+
+## No move waits for another
+
+Several steerers moving one surface at once all succeed: each move is applied on top of whatever the
+last one left, in the order they arrive. A move cannot say "only if the surface is still as I saw
+it", and nothing is refused because someone else moved first.
+
+## One focus per surface
+
+The focus is one value per surface, from whichever device set it last, however many steerers there
+are.
+
+## No listing by steerer
+
+Surfaces are listed by owner only. A consumer that wants what one steerer asked for projects the
+journal, where every move carries its steerer.
 
 ## Server-sent events down, HTTP up
 

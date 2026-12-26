@@ -4,9 +4,9 @@
 
 Source: https://surface.ankka.cloud/concepts/devices/
 A device is anything that renders a surface, named by an id of its own and a device class. Every
-device renders; a device with a way to take input also steers. One person has many devices and, by
-default, one surface, so a phone, a laptop and a television in the same house show the same thing and
-any of them can change it.
+device renders; a device with a way to take input also steers. A surface is shown on as many devices
+as its owner has: one person's phone, laptop and television, or a device for each person in a group.
+They all show the same thing and any of them can change it.
 
 ## Device classes
 
@@ -17,8 +17,9 @@ and a grid on a television, because the shape is what is shown and the class is 
 ## Showing
 
 A device records itself on the surface when it connects and removes itself when it leaves. The
-surface's `showing` lists every device showing it now, with its class, whether it is in a room, and
-since when. A renderer can use it to say where else the surface is open, and a consumer's own
+surface's `showing` lists every device showing it now, with its class, whether it is in a room, since
+when, and whose it is when the device named a steerer. A renderer can use it to say where else the
+surface is open and who else is there, and a consumer's own
 projection can use the journal of shows and hides to know which devices a person uses.
 
 ## A room

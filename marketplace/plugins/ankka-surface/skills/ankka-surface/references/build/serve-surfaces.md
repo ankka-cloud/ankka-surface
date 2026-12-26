@@ -101,6 +101,12 @@ does not compare the caller with a surface's `owner`. A consumer that needs each
 their own surfaces names them by ids only their owner is given, or puts its own route in front of the
 endpoint that makes the comparison.
 
+The same holds for a steerer. A move, a say, a hear and a show may each name one, and the library
+keeps the name without checking that the caller is that steerer or may steer at all. On a surface
+several people steer, a consumer that relies on who made a move puts its own route in front of the
+endpoint and sets `steerer` there from the signed-in caller, rather than trusting the one a device
+sends.
+
 ## Replace the clock
 
 The surface reads no clock: every command carries its time, stamped by the endpoint. A test passes a
@@ -109,9 +115,9 @@ second per read.
 
 ## List an owner's surfaces
 
-`GET {prefix}/?owner=<owner>` answers every opened surface whose owner is that name, read from the
-rows view. A person usually has one surface; a consumer that opens several per person, one per room
-or one per task, uses this to offer them.
+`GET {prefix}/?owner=<owner>` answers every opened surface whose owner is that name, a person's or a
+group's, read from the rows view. An owner usually has one surface; a consumer that opens several per
+owner, one per room or one per task, uses this to offer them.
 
 The listing is read from the view, so a surface opened a moment ago may not be in it yet, and the
 surfaces in it may be a version or two behind. `GET {prefix}/{id}` reads the entity and is always
