@@ -31,6 +31,15 @@ endpoint, as the authentication of an owner already is.
 - Q: Should the surface say who is there? → A: Yes, on showing: a device showing the surface may
   name the steerer whose device it is, and each showing carries that name.
 
+- Q: Do the proposed glossary terms `owner`, `steerer` and `journal` stand? → A: All three, as
+  proposed, with `holder` refused as a synonym of `owner`.
+- Q: When a move names no steerer, what does the surface show for its last move? → A: No steerer.
+  The surface describes its last move exactly and never credits a change to someone who did not
+  make it.
+- Q: May a move be made conditional on the version its steerer saw? → A: No, not in this feature.
+  Every move is applied in the order it arrives; a stale confirmation is refused where the act is
+  committed, on the consumer's own route.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Every move is kept with who made it (Priority: P1)
@@ -137,15 +146,17 @@ the surface: each showing carries its steerer; a device that names none shows as
 - **FR-009**: A device showing the surface MAY name the steerer whose device it is, and the showing
   MUST carry it. A showing that names none reads as it does today.
 - **FR-010**: Moves by different steerers MUST be applied one at a time in the order they arrive,
-  each raising the version by one; none is refused because another steerer moved first.
+  each raising the version by one; none is refused because another steerer moved first, and a move
+  carries no condition on the version its steerer saw.
 - **FR-011**: The entity, the view and the device package MUST apply a steerer the same way: a
   device that makes a move applies it locally, steerer included, and what the server answers
   agrees with it.
 - **FR-012**: The device package MUST let a consumer give a device its steerer once, and MUST then
   name that steerer on the device's moves, on what it says and hears, and on its showing.
 - **FR-013**: Everything stored and everything sent before this feature MUST still be read: a
-  journal with no steerers, a request with none, and a device package of the earlier release
-  against the new server.
+  journal with no steerers, a request with none, a device package of the earlier release
+  against the new server, and an interpreter written before this feature, which is not told the
+  steerer and needs no change.
 - **FR-014**: The contract, the decision record, the glossary, the limitations and the pages that
   describe an owner as one person MUST say what is now true, and the decision record MUST record
   why steerers are recorded and not admitted.

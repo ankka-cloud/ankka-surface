@@ -10,19 +10,19 @@ rail, names the steerer of its last move, lists the devices showing it, and has 
 
 ### owner
 
-*Proposed.* Whoever or whatever the consumer says holds a surface: a person or a group. A name
+Whoever or whatever the consumer says holds a surface: a person or a group. A name
 alone; the library compares it with nothing.
 Avoid: holder
 
 ### steerer
 
-*Proposed.* Whoever or whatever makes a move, by a name the consumer gives: a person, or the
+Whoever or whatever makes a move, by a name the consumer gives: a person, or the
 consumer's own agent. A move, the words said or heard and a showing may each name one; the library
 records the name and never decides who may steer.
 
 ### journal
 
-*Proposed.* The record of everything that happened to a surface, in order: its opening, each move
+The record of everything that happened to a surface, in order: its opening, each move
 whole, each showing started and stopped, its close. What the surface is rebuilt from, and what a
 consumer's own projections read.
 
