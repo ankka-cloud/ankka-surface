@@ -112,3 +112,7 @@ and the three in its second are the person's; the rest are the plan's.
 - **Decision**: The feature uses only what the library already uses: an event sourced entity, a
   view, an HTTP endpoint.
 - **Rationale**: No new component kind; the version in `project/Dependencies.scala` stands.
+
+## Design finished
+
+2026-12-26: analyze reported nothing above LOW.
