@@ -101,3 +101,60 @@ Feature: A surface is held on the server and steered from any device
     And the device streaming the focus is given "card=m1"
     When the device "phone-1" sets the focus of "s-1" to "colour=red"
     Then the focus is refused as a bad request naming "colour"
+
+  Scenario: A move is kept with the steerer who made it
+    Given a surface "s-1" opened for "the-group"
+    When "s-1" is moved to the shape "shelf" by the steerer "ana"
+    Then the surface "s-1" has the shape "shelf" and version 2, and its last move was made by "ana"
+
+  Scenario: A move naming no steerer is kept with none
+    Given a surface "s-1" opened for "the-group"
+    And "s-1" moved to the shape "shelf" by the steerer "ana"
+    When "s-1" is moved to the shape "item"
+    Then the surface "s-1" has the shape "item" and version 3, and its last move names no steerer
+
+  Scenario: A move naming a blank steerer is refused and changes nothing
+    Given a surface "s-1" opened for "the-group"
+    When "s-1" is moved to the shape "shelf" by the steerer ""
+    Then the move is refused as a bad request
+    And the surface "s-1" has the shape "home" and version 1
+
+  Scenario: Each request on the rail names the steerer who made it
+    Given a surface "s-1" opened for "the-group"
+    When "s-1" is moved to the shape "shelf" with the request "anything about Newcastle" by the steerer "ana"
+    And "s-1" is moved to the shape "item" with the request "tell me about the derby" by the steerer "ben"
+    Then the rail of "s-1" reads, newest first, "tell me about the derby" by "ben" and "anything about Newcastle" by "ana"
+
+  Scenario: The journal keeps every move with its steerer
+    Given a surface "s-1" opened for "the-group"
+    When "s-1" is moved to the shape "shelf" by the steerer "ana"
+    And "s-1" is moved to the shape "item" by the steerer "ben"
+    And "s-1" is moved to the shape "home"
+    Then the journal of "s-1" holds, in order, a move by "ana", a move by "ben" and a move naming no steerer
+
+  Scenario: Moves by two steerers are both kept, in the order they were made
+    Given a surface "s-1" opened for "the-group"
+    When "s-1" is moved to the shape "shelf" by the steerer "ana"
+    And "s-1" is moved with the modifier "time=this weekend" by the steerer "ben"
+    Then the surface "s-1" has the shape "shelf", the modifier "time=this weekend" and version 3, and its last move was made by "ben"
+
+  Scenario: What was said is kept with the steerer who said it, and the interpreter is told who
+    Given a surface "s-1" opened for "the-group"
+    And an interpreter that understands only what the steerer "ana" says
+    When "anything about Newcastle" is said on "s-1" by the steerer "ben"
+    Then the answer is not understood with a reason, and the surface "s-1" is at version 1
+    When "anything about Newcastle" is said on "s-1" by the steerer "ana"
+    Then the answer is understood and the rail of "s-1" reads "anything about Newcastle" by "ana"
+
+  Scenario: The owner of a surface need not be a person, and its surfaces are found by its name
+    Given a surface "s-1" opened for "the-group"
+    And a surface "s-2" opened for "trevor"
+    When "s-1" is moved to the shape "shelf" by the steerer "ana"
+    Then the surfaces of the owner "the-group" are "s-1" only
+    And the surface "s-1" has the owner "the-group" and its last move was made by "ana"
+
+  Scenario: A device showing a surface names the steerer whose device it is
+    Given a surface "s-1" opened for "the-group"
+    When the device "phone-1" of class "phone" shows "s-1" for the steerer "ana"
+    And the device "tv-lounge" of class "tv" in a room shows "s-1"
+    Then the surface "s-1" is showing on "phone-1" for the steerer "ana" and on "tv-lounge" for no steerer

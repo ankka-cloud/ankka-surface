@@ -41,6 +41,24 @@ class SurfaceHttpSuite extends munit.FunSuite with LogCapturing:
     def getZone                                       = ZoneOffset.UTC
     override def withZone(z: java.time.ZoneId): Clock = this
 
+  /**
+   * What the suite serves: Newcastle's interpreter, written with no steerer in mind, except on the
+   * surfaces whose id asks for the one that listens only to ana. It keeps what it was asked.
+   */
+  private object served extends Interpreter:
+    val asked = LinkedBlockingQueue[(String, String, Option[String])]()
+    def interpret(surface: Surface, text: String): Interpretation =
+      NewcastleInterpreter.interpret(surface, text)
+    override def interpret(surface: Surface, text: String, steerer: Option[String]) =
+      asked.put((surface.id, text, steerer))
+      if surface.id.startsWith("http-only-ana") then
+        OnlyFrom("ana").interpret(surface, text, steerer)
+      else NewcastleInterpreter.interpret(surface, text, steerer)
+    def askedOn(id: String): List[Option[String]] =
+      asked.toArray(Array.empty[(String, String, Option[String])]).toList.collect {
+        case (`id`, _, steerer) => steerer
+      }
+
   private def endpoint(interpreter: Interpreter) =
     // docs:start endpoint
     HttpServer.at("127.0.0.1", 0)(clients =>
@@ -59,7 +77,7 @@ class SurfaceHttpSuite extends munit.FunSuite with LogCapturing:
     // docs:end endpoint
 
   override def beforeAll(): Unit =
-    server = endpoint(NewcastleInterpreter)
+    server = endpoint(served)
     // docs:start register
     testKit = AnkkaTestKit.start(
       Seq(Surfaces.descriptor, Rows.descriptor, Focuses.descriptor, FocusRows.descriptor),
@@ -344,4 +362,128 @@ class SurfaceHttpSuite extends munit.FunSuite with LogCapturing:
       Some("""{"device":"phone-1","fields":{"colour":"red"}}""")
     )
     assertEquals(bad, 400, badBody)
+  }
+
+  test("a move is kept with the steerer who made it, and a blank steerer is a 400") {
+    val _              = open("http-steerer", "the-group")
+    val (status, body) = move("http-steerer", """{"shape":"shelf","request":"r","steerer":"ana"}""")
+    assertEquals(status, 200, body)
+    val s = readFromString[Surface](body)
+    assertEquals((s.movedBy, s.rail.map(_.steerer)), (Some("ana"), List(Some("ana"))))
+    val (bad, why) = move("http-steerer", """{"shape":"item","steerer":" "}""")
+    assertEquals(bad, 400, why)
+    assert(why.contains("steerer"), why)
+    assertEquals(read("http-steerer"), s)
+    // A body as v0.2.0 sends it: taken, and kept with no steerer.
+    val (old, oldBody) = move("http-steerer", """{"shape":"item"}""")
+    assertEquals(old, 200, oldBody)
+    assertEquals(readFromString[Surface](oldBody).movedBy, None)
+  }
+
+  test("what was said is kept with the steerer who said it, and the interpreter is told who") {
+    val s = open("http-only-ana", "the-group")
+    def say(steerer: String) =
+      val (status, body) = send(
+        "POST",
+        "/surfaces/http-only-ana/say",
+        Some(s"""{"text":"anything about Newcastle","steerer":"$steerer"}""")
+      )
+      assertEquals(status, 200, body)
+      readFromString[Said](body)
+    val ben = say("ben")
+    assert(!ben.understood)
+    assert(ben.reason.exists(_.contains("ana")), ben.reason.toString)
+    assertEquals(ben.surface.version, s.version)
+    val ana = say("ana")
+    assert(ana.understood)
+    assertEquals(ana.surface.movedBy, Some("ana"))
+    assertEquals(
+      ana.surface.rail.map(e => (e.text, e.steerer)),
+      List(("anything about Newcastle", Some("ana")))
+    )
+  }
+
+  test("hear tells the interpreter who spoke and persists nothing") {
+    val s = open("http-only-ana-hear", "the-group")
+    def hear(steerer: String) =
+      val (status, body) = send(
+        "POST",
+        "/surfaces/http-only-ana-hear/hear",
+        Some(s"""{"text":"newcastle","steerer":"$steerer"}""")
+      )
+      assertEquals(status, 200, body)
+      readFromString[Heard](body)
+    assert(!hear("ben").understood)
+    assert(hear("ana").understood)
+    assertEquals(read("http-only-ana-hear"), s)
+  }
+
+  test("words from a blank steerer are a 400 before the interpreter is asked") {
+    val s = open("http-blank-steerer", "the-group")
+    List("say", "hear").foreach { route =>
+      val (status, body) = send(
+        "POST",
+        s"/surfaces/http-blank-steerer/$route",
+        Some("""{"text":"newcastle","steerer":""}""")
+      )
+      assertEquals(status, 400, body)
+      assert(body.contains("steerer"), body)
+    }
+    assertEquals(served.askedOn("http-blank-steerer"), Nil)
+    assertEquals(read("http-blank-steerer"), s)
+  }
+
+  test(
+    "an interpreter written with no steerer in mind still answers, and the say keeps who spoke"
+  ) {
+    val _ = open("http-old-interpreter", "the-group")
+    val (status, body) = send(
+      "POST",
+      "/surfaces/http-old-interpreter/say",
+      Some("""{"text":"newcastle","steerer":"ana"}""")
+    )
+    assertEquals(status, 200, body)
+    val said = readFromString[Said](body)
+    assert(said.understood)
+    assertEquals(served.askedOn("http-old-interpreter"), List(Some("ana")))
+    assertEquals(said.surface.rail.map(_.steerer), List(Some("ana")))
+  }
+
+  test("the owner of a surface need not be a person, and its surfaces are found by its name") {
+    val _           = open("http-group-1", "the-readers")
+    val _           = open("http-group-2", "someone")
+    val (status, _) = move("http-group-1", """{"shape":"shelf","steerer":"ana"}""")
+    assertEquals(status, 200)
+    // The listing lags the entity; both rows must be there before what is left out means anything.
+    def listed(owner: String) =
+      val (status, body) = send("GET", s"/surfaces/?owner=$owner")
+      assertEquals(status, 200, body)
+      readFromString[Vector[Surface]](body)
+    val deadline = System.nanoTime() + 30.seconds.toNanos
+    while (listed("the-readers").forall(_.movedBy.isEmpty) || listed("someone").isEmpty) &&
+      System.nanoTime() < deadline
+    do Thread.sleep(100)
+    assertEquals(
+      listed("the-readers").map(s => (s.id, s.owner, s.movedBy)),
+      Vector(("http-group-1", "the-readers", Some("ana")))
+    )
+    assertEquals(listed("someone").map(_.id), Vector("http-group-2"))
+  }
+
+  test("a device showing a surface over HTTP names the steerer whose device it is") {
+    val _                  = open("http-show-steerer", "the-group")
+    def show(json: String) = send("POST", "/surfaces/http-show-steerer/show", Some(json))
+    val (named, namedBody) =
+      show("""{"device":"phone-1","deviceClass":"phone","steerer":"ana"}""")
+    assertEquals(named, 200, namedBody)
+    val (unnamed, body) = show("""{"device":"tv-lounge","deviceClass":"tv","room":true}""")
+    assertEquals(unnamed, 200, body)
+    assertEquals(
+      readFromString[Surface](body).showing.map(s => s.device -> s.steerer).toMap,
+      Map("phone-1" -> Some("ana"), "tv-lounge" -> None)
+    )
+    val (bad, why) = show("""{"device":"phone-2","deviceClass":"phone","steerer":""}""")
+    assertEquals(bad, 400, why)
+    assert(why.contains("steerer"), why)
+    assertEquals(read("http-show-steerer").showing.size, 2)
   }

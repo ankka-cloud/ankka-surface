@@ -9,7 +9,10 @@ import ankka.sdk.ComponentClient
 
 import java.time.Clock
 
-/** Give a surface its owner and its first shape; the vocabulary's home shape when none is named. */
+/**
+ * Give a surface its owner, a person or a group, and its first shape; the vocabulary's home shape
+ * when none is named.
+ */
 final case class OpenBody(owner: String, shape: Option[String] = None)
 
 /** A move, as a device sends it: the contract's `Move`, with the time stamped by the endpoint. */
@@ -22,7 +25,8 @@ final case class MoveBody(
     pending: Option[Pending] = None,
     clearPending: Boolean = false,
     request: Option[String] = None,
-    utterance: Option[String] = None
+    utterance: Option[String] = None,
+    steerer: Option[String] = None
 ):
   def toMove(at: java.time.Instant): Move =
     Move(
@@ -35,16 +39,28 @@ final case class MoveBody(
       clearPending,
       request,
       at,
-      utterance
+      utterance,
+      steerer
     )
 
 /**
  * Words said or typed; `utterance` names the utterance they belong to while it is still being
- * heard.
+ * heard, and `steerer` who said them.
  */
-final case class SayBody(text: String, utterance: Option[String] = None)
+final case class SayBody(
+    text: String,
+    utterance: Option[String] = None,
+    steerer: Option[String] = None
+)
 final case class SetFocusBody(device: String, fields: Map[String, String])
-final case class ShowBody(device: String, deviceClass: String, room: Boolean = false)
+
+/** A device showing the surface; `steerer` names whose device it is. */
+final case class ShowBody(
+    device: String,
+    deviceClass: String,
+    room: Boolean = false,
+    steerer: Option[String] = None
+)
 final case class HideBody(device: String)
 
 /** What `/say` answers: whether the words were understood, why not, and the surface now. */
@@ -75,6 +91,11 @@ final class SurfaceEndpoint(
   private def surface(id: String) = client.forEventSourcedEntity(EntityId(id))
   private def now                 = clock.instant()
 
+  /** What `/say` and `/hear` refuse before the interpreter is asked anything. */
+  private def refuseUnsaid(body: SayBody): Unit =
+    if body.text.isBlank then throw HttpProblem.badRequest("nothing was said")
+    if body.steerer.exists(_.isBlank) then throw HttpProblem.badRequest("a steerer needs a name")
+
   get("/") { () =>
     val owner = query.required[String]("owner")
     views.forView(rows).ask(rows.byOwner, "owner" -> owner)
@@ -100,11 +121,16 @@ final class SurfaceEndpoint(
   }
 
   postBody("/{id}/say") { (id: String, body: SayBody) =>
-    if body.text.isBlank then throw HttpProblem.badRequest("nothing was said")
+    refuseUnsaid(body)
     val before = surface(id).call(surfaces.get).invoke()
-    interpreter.interpret(before, body.text) match
+    interpreter.interpret(before, body.text, body.steerer) match
       case Interpretation.Understood(move) =>
-        val whole = move.withRequest(body.text).at(now).fromUtterance(body.utterance)
+        // The interpreter says what to show, not who asked: the say's own names win.
+        val whole = move
+          .withRequest(body.text)
+          .at(now)
+          .fromUtterance(body.utterance)
+          .bySteerer(body.steerer)
         val after = surface(id).call(surfaces.move).invoke(whole)
         Said(understood = true, None, after)
       case Interpretation.NotUnderstood(reason) =>
@@ -113,9 +139,9 @@ final class SurfaceEndpoint(
 
   // The interpreter alone, nothing persisted: a device tries words it is not sure of, or a partial.
   postBody("/{id}/hear") { (id: String, body: SayBody) =>
-    if body.text.isBlank then throw HttpProblem.badRequest("nothing was said")
+    refuseUnsaid(body)
     val before = surface(id).call(surfaces.get).invoke()
-    interpreter.interpret(before, body.text) match
+    interpreter.interpret(before, body.text, body.steerer) match
       case Interpretation.Understood(move)      => Heard(understood = true, None, Some(move))
       case Interpretation.NotUnderstood(reason) => Heard(understood = false, Some(reason), None)
   }
@@ -141,7 +167,9 @@ final class SurfaceEndpoint(
   }
 
   postBody("/{id}/show") { (id: String, body: ShowBody) =>
-    surface(id).call(surfaces.show).invoke(Show(body.device, body.deviceClass, body.room, now))
+    surface(id)
+      .call(surfaces.show)
+      .invoke(Show(body.device, body.deviceClass, body.room, now, body.steerer))
   }
 
   postBody("/{id}/hide") { (id: String, body: HideBody) =>

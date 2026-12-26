@@ -13,17 +13,21 @@ Times are ISO-8601 in UTC.
 Anchor    { kind: string, id: string }
 Pending   { kind: string, fields: { [name: string]: string } }
 RailEntry { text: string, shape: string, anchor: Anchor | null, modifiers: { [key: string]: string },
-            at: string, utterance?: string }
-Showing   { device: string, deviceClass: string, room: boolean, since: string }
+            at: string, utterance?: string, steerer?: string }
+Showing   { device: string, deviceClass: string, room: boolean, since: string, steerer?: string }
 Surface   { id: string, owner: string, opened: boolean, shape: string, anchor: Anchor | null,
             modifiers: { [key: string]: string }, pending: Pending | null,
-            rail: RailEntry[], showing: Showing[], version: number }
+            rail: RailEntry[], showing: Showing[], version: number, movedBy?: string }
 Focus     { id: string, device: string, fields: { [key: string]: string }, at: string, version: number }
 ```
 
 - `version` rises by one on every change the surface records and never falls.
 - `rail` is newest first, at most the vocabulary's `railLength` long. `utterance` is absent on an
   entry whose request named none.
+- `owner` is the name of whoever or whatever holds the surface: a person or a group.
+- `steerer` is who made the move, on a rail entry, and whose device it is, on a showing. `movedBy` is
+  the steerer of the last move. Each is absent when none was named, and the library compares none of
+  them with anything.
 - `opened` is false only for a surface nobody opened, which no route returns: they answer `404` or
   `409` instead.
 - `Focus` has a version of its own. Never set, it is `{"device":"","fields":{},"at":"1970-01-01T00:00:00Z","version":0}`.
@@ -34,9 +38,10 @@ Focus     { id: string, device: string, fields: { [key: string]: string }, at: s
 Open      { owner: string, shape?: string }
 Move      { shape?: string, anchor?: Anchor, clearAnchor?: boolean,
             modifiers?: { [key: string]: string }, clearModifiers?: string[],
-            pending?: Pending, clearPending?: boolean, request?: string, utterance?: string }
-Say       { text: string, utterance?: string }
-Show      { device: string, deviceClass: string, room?: boolean }
+            pending?: Pending, clearPending?: boolean, request?: string, utterance?: string,
+            steerer?: string }
+Say       { text: string, utterance?: string, steerer?: string }
+Show      { device: string, deviceClass: string, room?: boolean, steerer?: string }
 Hide      { device: string }
 SetFocus  { device: string, fields: { [key: string]: string } }
 Said      { understood: boolean, reason: string | null, surface: Surface }
@@ -45,7 +50,8 @@ Heard     { understood: boolean, reason: string | null, move: Move | null }
 
 A `Move` is applied in this order: the shape; the anchor, `clearAnchor` winning over `anchor`; each
 `clearModifiers` key removed, then each `modifiers` entry set; the pending, `clearPending` winning
-over `pending`; then the request put on the rail with the surface as it then stands.
+over `pending`; then the request put on the rail with the surface as it then stands and the move's
+steerer; then `movedBy` set to the move's steerer, or removed when it names none.
 [The surface and its moves](../concepts/the-surface.md#the-fold-in-order) explains the order.
 
 ## Routes
@@ -81,16 +87,20 @@ the word the vocabulary lacks, and is for a person; match on the status.
 | | `400` | a blank owner | `an owner is needed to open a surface` |
 | | `400` | a shape the vocabulary lacks | `the vocabulary has no shape '<shape>'` |
 | `POST /{id}/moves` | `409` | not opened | `surface is not opened` |
-| | `400` | a move naming nothing | `a move names nothing` |
+| | `400` | a move naming nothing, or only a steerer | `a move names nothing` |
+| | `400` | a blank steerer | `a steerer needs a name` |
 | | `400` | a shape, anchor kind, modifier key or pending kind the vocabulary lacks | `the vocabulary has no <part> '<word>'` |
 | `POST /{id}/say` | `404` | not opened | `surface is not opened` |
 | | `400` | blank text | `nothing was said` |
+| | `400` | a blank steerer | `a steerer needs a name` |
 | | `400` | the interpreter's move uses a word the vocabulary lacks | `the vocabulary has no <part> '<word>'` |
 | `POST /{id}/hear` | `404` | not opened | `surface is not opened` |
 | | `400` | blank text | `nothing was said` |
+| | `400` | a blank steerer | `a steerer needs a name` |
 | `POST /{id}/show` | `409` | not opened | `surface is not opened` |
 | | `400` | a blank device | `a device needs a name` |
 | | `400` | a device class the vocabulary lacks | `the vocabulary has no device class '<class>'` |
+| | `400` | a blank steerer | `a steerer needs a name` |
 | `POST /{id}/hide` | `409` | not opened | `surface is not opened` |
 | `DELETE /{id}` | `409` | not opened | `surface is not opened` |
 | focus routes | `404` | the surface never opened | `surface is not opened` |

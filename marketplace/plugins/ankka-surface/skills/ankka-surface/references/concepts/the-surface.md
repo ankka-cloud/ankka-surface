@@ -14,10 +14,11 @@ show or a hide, each journaled as one event, each raising the version by one.
 | `shape` | what the surface is showing: a shelf, an item, a result; not a screen, because each device class renders the same shape its own way | the vocabulary's `shapes` |
 | `anchor` | the thing the shape is about, by kind and id: `theme:newcastle`, `market:m1`; or none | the vocabulary's `anchorKinds` |
 | `modifiers` | named qualifiers on the shape, by key and value: `time=this weekend` | the vocabulary's `modifierKeys` |
-| `pending` | an act the person has begun and not committed, by kind and fields; or none | the vocabulary's `pendingKinds` |
-| `rail` | the last few requests, newest first, each with the surface it left | the vocabulary's `railLength` |
-| `showing` | the devices showing the surface now, each with its class and whether it is in a room | the vocabulary's `deviceClasses` |
-| `owner` | the name the surface was opened for | the consumer |
+| `pending` | an act someone has begun and not committed, by kind and fields; or none | the vocabulary's `pendingKinds` |
+| `rail` | the last few requests, newest first, each with the surface it left and who made it | the vocabulary's `railLength` |
+| `showing` | the devices showing the surface now, each with its class, whether it is in a room and whose it is | the vocabulary's `deviceClasses` |
+| `owner` | the name the surface was opened for: a person or a group | the consumer |
+| `movedBy` | the steerer of the last move; or none | the consumer |
 | `version` | a counter, up by one on every change recorded | the surface |
 
 A surface nobody has opened has `opened` false and every other part empty, and refuses every move.
@@ -44,11 +45,28 @@ The entity, the rows view and the device all apply a move the same way, in this 
    A key in both ends up set.
 4. The **pending**: `clearPending` removes it and wins over `pending`; otherwise `pending` replaces it.
 5. The **request**: when the move carries one, it goes on the head of the rail with the shape, anchor
-   and modifiers as they now stand, and the rail is cut to its length.
+   and modifiers as they now stand and the move's steerer, and the rail is cut to its length.
+6. The **steerer**: `movedBy` becomes the move's steerer, or none when the move names none.
 
-A move that names none of these is refused. The order is the contract: the device applies its own
-moves locally by the same fold, so a change to the order would show one thing on the device and
-another on the server.
+A move that names none of the first five is refused: a steerer says who made a change and is not
+one. The order is the contract: the device applies its own moves locally by the same fold, so a
+change to the order would show one thing on the device and another on the server.
+
+## Who made a move
+
+A move may name its steerer: whoever or whatever made it, by a name the consumer gives. One surface
+can have many, such as each person in a group and an agent of the consumer's own. The journal keeps
+every move with its steerer, each request on the rail keeps the steerer who made it, and `movedBy` is
+the steerer of the last move, so any device can show who changed what it is showing.
+
+`movedBy` describes the last move exactly. A move that names no steerer leaves it empty, rather than
+under the name of whoever moved before.
+
+Moves by several steerers are applied one at a time, in the order they arrive, each on top of what the
+last one left. None is refused because another came first.
+
+The surface records a steerer and checks nothing about it. Whether a caller is who they say, and
+whether they may steer, is [the consumer's rule](../build/serve-surfaces.md#choose-the-acl).
 
 ## The rail is the way back
 

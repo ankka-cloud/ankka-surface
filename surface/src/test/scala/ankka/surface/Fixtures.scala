@@ -47,3 +47,18 @@ object Fixtures:
   object NothingInterpreter extends Interpreter:
     def interpret(surface: Surface, text: String): Interpretation =
       Interpretation.NotUnderstood("this interpreter understands nothing")
+
+  /** Understands only what one steerer says, and then as Newcastle's interpreter does. */
+  // docs:start steerer-interpreter
+  final class OnlyFrom(who: String) extends Interpreter:
+    def interpret(surface: Surface, text: String): Interpretation =
+      Interpretation.NotUnderstood("say who is speaking")
+
+    override def interpret(
+        surface: Surface,
+        text: String,
+        steerer: Option[String]
+    ): Interpretation =
+      if steerer.contains(who) then NewcastleInterpreter.interpret(surface, text)
+      else Interpretation.NotUnderstood(s"only $who is listened to here")
+  // docs:end steerer-interpreter

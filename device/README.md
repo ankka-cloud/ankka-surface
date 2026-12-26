@@ -27,7 +27,8 @@ npm install ankka-surface
 | `eventData(event)` | reads a server-sent event's data as JSON |
 
 `SurfaceModel` takes `baseUrl` (the prefix the endpoint is mounted under), `id`, `device`,
-`deviceClass` and optionally `room`, `railLength` (3 unless the vocabulary says), `fetch` and
+`deviceClass` and optionally `steerer` (whose device it is, named on every move, say, hear and show),
+`room`, `railLength` (3 unless the vocabulary says), `fetch` and
 `EventSource` (the globals by default; tests inject fakes), `reconnectDelayMs` (1000) and `now`.
 
 `connect` fetches the surface, opens the stream and posts `show`; a surface never opened leaves

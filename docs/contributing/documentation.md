@@ -65,7 +65,8 @@ vocabulary's, never a consumer's.
 
 Every page that needs an example uses one vocabulary: the shapes `home`, `shelf` and `item`, the anchor
 kinds `theme` and `market`, the modifier key `time`, the pending kind `forecast`, the focus keys `card`
-and `outcome`, and the owner `ada`. It is the vocabulary of the library's own suites, in
+and `outcome`, the owner `ada`, and the steerers `ana` and `ben` where a surface is shared. It is the
+vocabulary of the library's own suites, in
 [`Fixtures.scala`](https://github.com/ankka-cloud/ankka-surface/blob/main/surface/src/test/scala/ankka/surface/Fixtures.scala),
 so a reply shown on a page is the service's own output for the request beside it.
 

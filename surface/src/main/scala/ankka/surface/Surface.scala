@@ -5,13 +5,13 @@ import java.time.Instant
 /** The thing a shape is about, by kind and id: a theme, a market, a person. */
 final case class Anchor(kind: String, id: String)
 
-/** An act the person has begun and not committed, held so every device shows it. */
+/** An act someone has begun and not committed, held so every device shows it. */
 final case class Pending(kind: String, fields: Map[String, String])
 
 /**
  * One request on the rail, with the surface as it stood once the request was applied. `utterance`
  * names the utterance the request came from, when the device said; the moves of one utterance share
- * one entry.
+ * one entry. `steerer` is who made the move, when it said.
  */
 final case class RailEntry(
     text: String,
@@ -19,15 +19,26 @@ final case class RailEntry(
     anchor: Option[Anchor],
     modifiers: Map[String, String],
     at: Instant,
-    utterance: Option[String] = None
+    utterance: Option[String] = None,
+    steerer: Option[String] = None
 )
 
-/** A device showing the surface. */
-final case class Showing(device: String, deviceClass: String, room: Boolean, since: Instant)
+/** A device showing the surface; `steerer` is whose device it is, when it said. */
+final case class Showing(
+    device: String,
+    deviceClass: String,
+    room: Boolean,
+    since: Instant,
+    steerer: Option[String] = None
+)
 
 /**
- * The representation of what a person last asked for. Field names are the contract
+ * The representation of what was last asked for. Field names are the contract
  * (`specs/001-surface/contracts/surface-http.md`): a renderer in any language reads this JSON.
+ *
+ * `owner` is whoever or whatever the consumer says holds the surface, a person or a group.
+ * `movedBy` is the steerer of the last move, and none when that move named none. Both are names and
+ * nothing more: the library compares neither with anything.
  */
 final case class Surface(
     id: String,
@@ -39,7 +50,8 @@ final case class Surface(
     pending: Option[Pending],
     rail: List[RailEntry],
     showing: List[Showing],
-    version: Long
+    version: Long,
+    movedBy: Option[String] = None
 ):
   private def next: Surface = copy(version = version + 1)
 
@@ -57,7 +69,8 @@ final case class Surface(
   /**
    * The fold of one move, in the contract's order: the shape, the anchor (`clearAnchor` wins), the
    * modifiers cleared then set, the pending (`clearPending` wins), then the request put on the rail
-   * with the surface it left. The device package applies the same fold. The version is the event's.
+   * with the surface it left and the move's steerer, then `movedBy` set to that steerer, or to none
+   * when the move names none. The device package applies the same fold. The version is the event's.
    */
   def applyMove(move: Move, railLength: Int): Surface =
     val shaped = move.shape.fold(this)(s => copy(shape = s))
@@ -69,15 +82,23 @@ final case class Surface(
     val pended =
       if move.clearPending then modified.copy(pending = None)
       else move.pending.fold(modified)(p => modified.copy(pending = Some(p)))
-    move.request.fold(pended) { text =>
-      val entry =
-        RailEntry(text, pended.shape, pended.anchor, pended.modifiers, move.at, move.utterance)
+    val railed = move.request.fold(pended) { text =>
+      val entry = RailEntry(
+        text,
+        pended.shape,
+        pended.anchor,
+        pended.modifiers,
+        move.at,
+        move.utterance,
+        move.steerer
+      )
       // A later move of the same utterance replaces the entry the earlier one made.
       val rest = pended.rail match
         case head :: tail if move.utterance.isDefined && head.utterance == move.utterance => tail
         case all                                                                          => all
       pended.copy(rail = (entry :: rest).take(railLength))
     }
+    railed.copy(movedBy = move.steerer)
 
 object Surface:
   def empty(id: String): Surface =
@@ -95,7 +116,10 @@ enum SurfaceEvent:
   case ShowingStopped(device: String, at: Instant)
   case Closed(at: Instant)
 
-/** Give a surface its owner and its first shape; the home shape when none is named. */
+/**
+ * Give a surface its owner, a person or a group, and its first shape; the home shape when none is
+ * named.
+ */
 final case class Open(owner: String, shape: Option[String], at: Instant)
 
 /**
@@ -103,7 +127,8 @@ final case class Open(owner: String, shape: Option[String], at: Instant)
  * (`clearAnchor` wins), then each `clearModifiers` key removed and each `modifiers` entry set, then
  * the pending (`clearPending` wins), then the request put on the rail. `utterance` names the
  * utterance a request came from, so the moves made while one is still being heard share one rail
- * entry.
+ * entry. `steerer` names whoever or whatever makes the move; it is kept with the move and is not
+ * one of its parts, so a move naming only a steerer names nothing.
  */
 final case class Move(
     shape: Option[String] = None,
@@ -115,7 +140,8 @@ final case class Move(
     clearPending: Boolean = false,
     request: Option[String] = None,
     at: Instant = Instant.EPOCH,
-    utterance: Option[String] = None
+    utterance: Option[String] = None,
+    steerer: Option[String] = None
 ):
   def namesNothing: Boolean =
     shape.isEmpty && anchor.isEmpty && !clearAnchor && modifiers.isEmpty &&
@@ -124,8 +150,16 @@ final case class Move(
   def withRequest(text: String): Move                = copy(request = Some(text))
   def at(instant: Instant): Move                     = copy(at = instant)
   def fromUtterance(utterance: Option[String]): Move = copy(utterance = utterance)
+  def bySteerer(steerer: Option[String]): Move       = copy(steerer = steerer)
 
-final case class Show(device: String, deviceClass: String, room: Boolean, at: Instant)
+/** `steerer` is whose device is showing the surface, when it says. */
+final case class Show(
+    device: String,
+    deviceClass: String,
+    room: Boolean,
+    at: Instant,
+    steerer: Option[String] = None
+)
 final case class Hide(device: String, at: Instant)
 final case class Close(at: Instant)
 

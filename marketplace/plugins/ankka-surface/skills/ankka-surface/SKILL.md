@@ -21,7 +21,8 @@ that holds one surface on one device. They speak one HTTP API.
    which then clears it with `clearPending`. Never write an interpreter that places, sends or pays.
 3. **A move is one change with several parts**, applied in the fold's order: shape, anchor
    (`clearAnchor` wins), modifiers cleared then set, pending (`clearPending` wins), then the request
-   onto the rail. One move is one event and one version. Do not split a change into several moves.
+   onto the rail with the move's steerer, then `movedBy`. One move is one event and one version. Do
+   not split a change into several moves.
 4. **The version decides.** A device takes a surface from an answer or the stream only at a higher
    version than it holds. Never reorder by arrival time.
 5. **A device applies its own move locally, never a say.** `SurfaceModel.move` does it; a refusal
@@ -34,12 +35,15 @@ that holds one surface on one device. They speak one HTTP API.
 8. **Focus is not the surface.** Where the attention is goes to the focus lane, a key value entity
    with the latest value only, never into a move or a modifier. It needs `focusKeys` in the vocabulary,
    the `FocusLane` on the endpoint and `focus: true` on the device.
-9. **The ACL is the consumer's.** The library holds the owner's name only and does not compare it
-   with the caller. `Acl.AllowAll` is for tests.
+9. **The ACL is the consumer's.** The library holds the names of an owner, a person or a group, and of
+   a steerer, and compares neither with the caller. `Acl.AllowAll` is for tests.
 10. **Register the projection runtime.** Without `ProjectionRuntime()` moves succeed and no device is
     streamed anything.
 11. **Every command carries its time**, stamped by the endpoint from a clock the consumer may replace.
     A consumer calling the entity directly stamps its own.
+12. **A shared surface names its steerers.** Give `SurfaceModel` a `steerer`, and every move, say, hear
+    and show names it; the journal, the rail and `movedBy` keep it. It is what the device says: a
+    consumer that relies on it sets it on the server from the signed-in caller.
 
 ## Before writing
 
@@ -47,6 +51,7 @@ that holds one surface on one device. They speak one HTTP API.
 - What is each shape about (anchor kinds), and how is it qualified (modifier keys)?
 - Which acts can a person begin from the surface, and which route commits each?
 - Does any device follow another's attention? Then the focus lane, and its keys.
+- Does more than one steer it? Then who each steerer is, and where the name is checked.
 - Who may reach whose surface? That is the endpoint's ACL, or a route in front of it.
 
 ## Mistakes to check for
@@ -92,5 +97,5 @@ Open the one a task needs; each is one topic and stands alone.
 - `references/reference/http-api.md` — Every route the surface endpoint serves, with its body, its answer and each refusal, the JSON of every record, and the events of the surface and focus streams.
 - `references/reference/device-package.md` — Every export of the ankka-surface npm package - SurfaceModel's options, methods and getters, applyMove, SurfaceError, eventData, and the record and seam types.
 - `references/reference/scala-api.md` — Every public type of the ankka-surface Scala module - the companions a consumer extends, the endpoint, the vocabulary, the interpreter seam, and the records, commands and events.
-- `references/reference/limitations.md` — What ankka-surface does not do today - releases, authorisation of owners, more than one person per surface, sockets, interpreters that wait, and the focus lane's edges.
+- `references/reference/limitations.md` — What ankka-surface does not do today - releases, authorisation of owners and steerers, conditional moves, sockets, interpreters that wait, and the focus lane's edges.
 - `references/reference/glossary.md` — Look up what each word means in ankka-surface, where every term has exactly one sense and no two words name the same thing.

@@ -5,7 +5,7 @@ import ankka.sdk.*
 
 /**
  * One row per surface, the whole surface, keyed by its id: what a device streams, and what lists a
- * person's surfaces. The fold is the entity's, so a row is what the entity would answer.
+ * owner's surfaces. The fold is the entity's, so a row is what the entity would answer.
  */
 final class SurfaceRowsView(railLength: Int) extends View[SurfaceEvent, Surface]:
 

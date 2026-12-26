@@ -29,6 +29,7 @@ else.
 | `id` | required | the surface's id |
 | `device` | required | this device's own id |
 | `deviceClass` | required | how this device renders: `phone`, `laptop`, `tv` or a class the vocabulary names |
+| `steerer` | none | whose device this is: named on its showing, on what it says and hears, and on every move that names no steerer of its own |
 | `room` | `false` | whether others can see this device |
 | `railLength` | `3` | the vocabulary's rail length, for the local fold |
 | `focus` | `false` | open the focus lane: stream it and let this device set it |
@@ -50,7 +51,7 @@ else.
 | `connect()` | fetches the surface, opens its stream, calls `show`, and with the lane on fetches and streams the focus; a `404` leaves `surface` null and opens nothing |
 | `disconnect()` | calls `hide`, ignoring a failure, and closes both streams |
 | `open(owner, shape?)` | opens the surface, holds the answer, and streams and shows if not connected |
-| `move(move)` | applies the move locally, sends it, and holds the answer; a refusal or a network failure restores what was held and throws |
+| `move(move)` | applies the move locally, sends it, and holds the answer; a refusal or a network failure restores what was held and throws; neither replaces a newer surface streamed meanwhile |
 | `say(text, utterance?)` | sends the words to the interpreter; holds the answer only if it is the newest say's and at a higher version |
 | `hear(text)` | the interpreter's answer for the words; nothing persisted or held |
 | `focus(fields)` | holds the focus locally at once and sends it throttled; throws when the lane is off |
@@ -74,7 +75,8 @@ function applyMove(surface: Surface, move: Move, at: string, railLength?: number
 
 Applies `move` to `surface` by the fold the server applies and returns a new surface; the input is not
 changed. It leaves `version` alone, because the server owns versions. It throws on a move that names
-nothing. `at` is the time of a rail entry the move's request makes.
+nothing. `at` is the time of a rail entry the move's request makes. `movedBy` on the result is the
+move's own `steerer`, or `null`: `applyMove` knows no device, so it is `SurfaceModel` that adds one.
 
 ## SurfaceError
 

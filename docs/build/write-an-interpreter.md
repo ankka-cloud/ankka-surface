@@ -18,6 +18,9 @@ every `hear`. The library ships none, because what words mean belongs to the con
 trait Interpreter:
   def interpret(surface: Surface, text: String): Interpretation
 
+  def interpret(surface: Surface, text: String, steerer: Option[String]): Interpretation =
+    interpret(surface, text)
+
 enum Interpretation:
   case Understood(move: Move)
   case NotUnderstood(reason: String)
@@ -42,16 +45,40 @@ object NewcastleInterpreter extends Interpreter:
     else Interpretation.NotUnderstood(s"nothing on the shelves matches '$text'")
 ```
 
+## Know who spoke
+
+The endpoint calls the method that takes the steerer: who said the words, when the device named one.
+By default it hands on to the first, so an interpreter that does not care writes only that. One that
+does overrides it. This one listens to a single steerer:
+
+<!-- include: surface/src/test/scala/ankka/surface/Fixtures.scala#steerer-interpreter -->
+```scala
+final class OnlyFrom(who: String) extends Interpreter:
+  def interpret(surface: Surface, text: String): Interpretation =
+    Interpretation.NotUnderstood("say who is speaking")
+
+  override def interpret(
+      surface: Surface,
+      text: String,
+      steerer: Option[String]
+  ): Interpretation =
+    if steerer.contains(who) then NewcastleInterpreter.interpret(surface, text)
+    else Interpretation.NotUnderstood(s"only $who is listened to here")
+```
+
+The steerer is a name the caller gave. An interpreter that decides anything by it relies on the
+consumer having [checked it](serve-surfaces.md#choose-the-acl).
+
 ## What the endpoint does with the answer
 
-- **Understood**: the endpoint adds the words as the move's `request`, the time from its clock, and
-  the say's `utterance` when it has one, and sends the move to the surface. The answer to the say is
-  the surface after it.
+- **Understood**: the endpoint sets the words as the move's `request`, the time from its clock, and
+  the say's `utterance` and `steerer`, or none where the say has none, and sends the move to the
+  surface. The answer to the say is the surface after it.
 - **Not understood**: nothing changes. The answer carries the reason and the surface as it was.
 
-So the interpreter's move needs no `request`, `at` or `utterance` of its own; whatever it sets there
-for a say is replaced. For a `hear` the move is returned as the interpreter made it, and nothing is
-kept.
+So the interpreter's move needs no `request`, `at`, `utterance` or `steerer` of its own; whatever it
+sets there for a say is replaced. For a `hear` the move is returned as the interpreter made it, and
+nothing is kept.
 
 ## Rules an interpreter follows
 
@@ -74,7 +101,7 @@ kept.
 
 ## Test it
 
-An interpreter is a pure function of its two arguments, so a unit test calls it with a surface made
+An interpreter is a pure function of its arguments, so a unit test calls it with a surface made
 by `Surface.empty(id)` and copied into shape, and checks the `Interpretation`. The library's own
 suites test the whole say over HTTP with this interpreter, in
 [`SurfaceHttpSuite.scala`](https://github.com/ankka-cloud/ankka-surface/blob/main/surface/src/test/scala/ankka/surface/SurfaceHttpSuite.scala).
