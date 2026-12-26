@@ -348,3 +348,57 @@ test("focus throws when the lane is off", async () => {
   await m.connect();
   assert.throws(() => m.focus({ card: "m1" }), /focus lane is off/);
 });
+
+test("a device given a steerer names it on what it shows, moves, says and hears", async () => {
+  const { m, calls } = model(
+    [
+      { status: 200, body: surface({ version: 3 }) },
+      { status: 200, body: surface({ version: 4 }) },
+      { status: 200, body: surface({ version: 5, shape: "item", movedBy: "ana" }) },
+      { status: 200, body: { understood: true, reason: null, surface: surface({ version: 6 }) } },
+      { status: 200, body: { understood: true, reason: null, move: { shape: "item" } } },
+    ],
+    { steerer: "ana" },
+  );
+  await m.connect();
+  const seen: Array<[string | null | undefined, string | null | undefined, string]> = [];
+  m.subscribe((s, source) => seen.push([s?.movedBy, s?.rail[0]?.steerer, source]));
+
+  const moving = m.move({ shape: "item", request: "r" });
+  // The local fold names the steerer before the server has answered.
+  assert.deepEqual(seen, [["ana", "ana", "local"]]);
+  await moving;
+  await m.say("newcastle", "u-1");
+  await m.hear("newcastle");
+
+  assert.deepEqual(
+    calls.slice(1).map((call) => [call.url, call.body]),
+    [
+      [`${base}/s1/show`, { device: "d1", deviceClass: "phone", room: false, steerer: "ana" }],
+      [`${base}/s1/moves`, { shape: "item", request: "r", steerer: "ana" }],
+      [`${base}/s1/say`, { text: "newcastle", utterance: "u-1", steerer: "ana" }],
+      [`${base}/s1/hear`, { text: "newcastle", steerer: "ana" }],
+    ],
+  );
+});
+
+test("a move that names its own steerer keeps it over the device's", async () => {
+  const { m, calls } = model([{ status: 200, body: surface({ version: 4 }) }], { steerer: "ana" });
+  await m.move({ shape: "item", steerer: "ben" });
+  assert.deepEqual(calls[0]?.body, { shape: "item", steerer: "ben" });
+});
+
+test("a device given no steerer sends what it always sent", async () => {
+  const { m, calls } = model([
+    { status: 200, body: surface({ version: 3 }) },
+    { status: 200, body: surface({ version: 4 }) },
+    { status: 200, body: surface({ version: 5 }) },
+    { status: 200, body: { understood: true, reason: null, surface: surface({ version: 6 }) } },
+    { status: 200, body: { understood: true, reason: null, move: null } },
+  ]);
+  await m.connect();
+  await m.move({ shape: "item" });
+  await m.say("newcastle");
+  await m.hear("newcastle");
+  for (const call of calls.slice(1)) assert.equal("steerer" in (call.body as object), false, call.url);
+});

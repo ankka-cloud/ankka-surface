@@ -42,10 +42,14 @@ final class SurfaceEntity(context: EventSourcedEntityContext, vocabulary: Vocabu
         s"the vocabulary has no device class '${show.deviceClass}'",
         ErrorCode.BadRequest
       )
+    else if show.steerer.exists(_.isBlank) then
+      effects.error("a steerer needs a name", ErrorCode.BadRequest)
     else
       effects
         .persist(
-          SurfaceEvent.ShowingStarted(Showing(show.device, show.deviceClass, show.room, show.at))
+          SurfaceEvent.ShowingStarted(
+            Showing(show.device, show.deviceClass, show.room, show.at, show.steerer)
+          )
         )
         .thenReplyState
 

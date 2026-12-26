@@ -246,7 +246,7 @@ class SurfaceEntitySuite extends munit.FunSuite:
     assertEquals(folded.showing.map(_.steerer), List(None))
   }
 
-  private def by(name: String) = Some(name)
+  private def by(name: String): Option[String] = Some(name)
 
   test("a move is kept with the steerer who made it") {
     val s = opened()
@@ -340,4 +340,40 @@ class SurfaceEntitySuite extends munit.FunSuite:
       (s.shape, s.modifiers, s.version, s.movedBy),
       ("shelf", Map("time" -> "this weekend"), 3L, by("ben"))
     )
+  }
+
+  test("a steerer is compared with nothing: the owner and one who is not both move the surface") {
+    val kit = EventSourcedTestKit.of(Surfaces, "s-1")
+    val _   = kit.call(Surfaces.open)(Open("ana", None, t0))
+    val other =
+      kit.call(Surfaces.move)(Move(shape = Some("shelf"), at = t(1), steerer = by("ben")))
+    assertEquals(other.replyValue.movedBy, by("ben"))
+    val owner =
+      kit.call(Surfaces.move)(Move(shape = Some("item"), at = t(2), steerer = by("ana")))
+    assertEquals((owner.replyValue.movedBy, owner.replyValue.version), (by("ana"), 3L))
+  }
+
+  test("a device showing a surface names the steerer whose device it is") {
+    val kit = opened()
+    val _   = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(1), by("ana")))
+    val _   = kit.call(Surfaces.show)(Show("tv-lounge", "tv", true, t(2)))
+    assertEquals(
+      kit.currentState.showing.map(s => s.device -> s.steerer).toMap,
+      Map("phone-1" -> by("ana"), "tv-lounge" -> None)
+    )
+    // One device has one showing: another steerer on the same device takes it over.
+    val _ = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(3), by("ben")))
+    assertEquals(
+      kit.currentState.showing.filter(_.device == "phone-1").map(_.steerer),
+      List(by("ben"))
+    )
+  }
+
+  test("a showing naming a blank steerer is refused and changes nothing") {
+    val kit    = opened()
+    val result = kit.call(Surfaces.show)(Show("phone-1", "phone", false, t(1), by(" ")))
+    assertEquals(result.error.code, ErrorCode.BadRequest)
+    assert(result.errorMessage.contains("steerer"), result.errorMessage)
+    assertEquals(result.events, Vector.empty)
+    assertEquals(kit.currentState.showing, Nil)
   }

@@ -448,3 +448,42 @@ class SurfaceHttpSuite extends munit.FunSuite with LogCapturing:
     assertEquals(served.askedOn("http-old-interpreter"), List(Some("ana")))
     assertEquals(said.surface.rail.map(_.steerer), List(Some("ana")))
   }
+
+  test("the owner of a surface need not be a person, and its surfaces are found by its name") {
+    val _           = open("http-group-1", "the-readers")
+    val _           = open("http-group-2", "someone")
+    val (status, _) = move("http-group-1", """{"shape":"shelf","steerer":"ana"}""")
+    assertEquals(status, 200)
+    // The listing lags the entity; both rows must be there before what is left out means anything.
+    def listed(owner: String) =
+      val (status, body) = send("GET", s"/surfaces/?owner=$owner")
+      assertEquals(status, 200, body)
+      readFromString[Vector[Surface]](body)
+    val deadline = System.nanoTime() + 30.seconds.toNanos
+    while (listed("the-readers").forall(_.movedBy.isEmpty) || listed("someone").isEmpty) &&
+      System.nanoTime() < deadline
+    do Thread.sleep(100)
+    assertEquals(
+      listed("the-readers").map(s => (s.id, s.owner, s.movedBy)),
+      Vector(("http-group-1", "the-readers", Some("ana")))
+    )
+    assertEquals(listed("someone").map(_.id), Vector("http-group-2"))
+  }
+
+  test("a device showing a surface over HTTP names the steerer whose device it is") {
+    val _                  = open("http-show-steerer", "the-group")
+    def show(json: String) = send("POST", "/surfaces/http-show-steerer/show", Some(json))
+    val (named, namedBody) =
+      show("""{"device":"phone-1","deviceClass":"phone","steerer":"ana"}""")
+    assertEquals(named, 200, namedBody)
+    val (unnamed, body) = show("""{"device":"tv-lounge","deviceClass":"tv","room":true}""")
+    assertEquals(unnamed, 200, body)
+    assertEquals(
+      readFromString[Surface](body).showing.map(s => s.device -> s.steerer).toMap,
+      Map("phone-1" -> Some("ana"), "tv-lounge" -> None)
+    )
+    val (bad, why) = show("""{"device":"phone-2","deviceClass":"phone","steerer":""}""")
+    assertEquals(bad, 400, why)
+    assert(why.contains("steerer"), why)
+    assertEquals(read("http-show-steerer").showing.size, 2)
+  }

@@ -51,9 +51,9 @@ thing it checks is false?"). Break the behaviour once, watch it go red, put it b
 
 **Independent test**: open a surface for `the-group`, list that owner's surfaces, move it as `ana`.
 
-- [ ] T015 [US2] In `surface/src/test/scala/ankka/surface/SurfaceHttpSuite.scala` add "The owner of a surface need not be a person, and its surfaces are found by its name": `s-1` opened for `the-group`, `s-2` for another owner, `s-1` moved by `ana`; the listing for `the-group` is `s-1` only (awaiting the view) and it reads owner `the-group`, `movedBy` `ana`; red if the listing ignores its `owner` parameter
-- [ ] T016 [P] [US2] In `surface/src/test/scala/ankka/surface/SurfaceEntitySuite.scala` add a test that a move whose steerer differs from the owner, and one whose steerer equals it, are both accepted: the library compares a steerer with nothing (FR-008); red if any comparison is added
-- [ ] T017 [US2] Reword every scaladoc and comment that calls the owner a person in `surface/src/main/scala/ankka/surface/Surface.scala`, `SurfaceRows.scala` and `SurfaceEndpoint.scala` ("a person's surfaces" becomes "an owner's surfaces"; `OpenBody` and `Open` say a person or a group); no behaviour changes
+- [X] T015 [US2] In `surface/src/test/scala/ankka/surface/SurfaceHttpSuite.scala` add "The owner of a surface need not be a person, and its surfaces are found by its name": `s-1` opened for `the-group`, `s-2` for another owner, `s-1` moved by `ana`; the listing for `the-group` is `s-1` only (awaiting the view) and it reads owner `the-group`, `movedBy` `ana`; red if the listing ignores its `owner` parameter
+- [X] T016 [P] [US2] In `surface/src/test/scala/ankka/surface/SurfaceEntitySuite.scala` add a test that a move whose steerer differs from the owner, and one whose steerer equals it, are both accepted: the library compares a steerer with nothing (FR-008); red if any comparison is added
+- [X] T017 [US2] Reword every scaladoc and comment that calls the owner a person in `surface/src/main/scala/ankka/surface/Surface.scala`, `SurfaceRows.scala` and `SurfaceEndpoint.scala` ("a person's surfaces" becomes "an owner's surfaces"; `OpenBody` and `Open` say a person or a group); no behaviour changes
 
 **Checkpoint**: T015 and T016 green with no change to the entity's logic.
 
@@ -65,14 +65,14 @@ thing it checks is false?"). Break the behaviour once, watch it go red, put it b
 
 ### Tests
 
-- [ ] T018 [P] [US3] In `surface/src/test/scala/ankka/surface/SurfaceEntitySuite.scala` add "A device showing a surface names the steerer whose device it is" (`phone-1` for `ana`, `tv-lounge` for none), that showing again under the same device id with another steerer replaces the showing, and that a blank steerer on a show is refused and changes nothing
-- [ ] T019 [P] [US3] In `surface/src/test/scala/ankka/surface/SurfaceHttpSuite.scala` add that `/show` with a steerer answers a showing carrying it, without one answers as before, and with a blank one is a 400
-- [ ] T020 [P] [US3] In `device/test/model.test.ts` (with `device/test/fakes.ts`) add that a model given `steerer: "ana"` sends it on `move`, `say`, `hear` and `show` and applies it locally before the answer; that a move naming its own steerer keeps it; and that a model given no steerer sends none, byte for byte what v0.2.0 sent (FR-012, FR-013)
+- [X] T018 [P] [US3] In `surface/src/test/scala/ankka/surface/SurfaceEntitySuite.scala` add "A device showing a surface names the steerer whose device it is" (`phone-1` for `ana`, `tv-lounge` for none), that showing again under the same device id with another steerer replaces the showing, and that a blank steerer on a show is refused and changes nothing
+- [X] T019 [P] [US3] In `surface/src/test/scala/ankka/surface/SurfaceHttpSuite.scala` add that `/show` with a steerer answers a showing carrying it, without one answers as before, and with a blank one is a 400
+- [X] T020 [P] [US3] In `device/test/model.test.ts` (with `device/test/fakes.ts`) add that a model given `steerer: "ana"` sends it on `move`, `say`, `hear` and `show` and applies it locally before the answer; that a move naming its own steerer keeps it; and that a model given no steerer sends none, byte for byte what v0.2.0 sent (FR-012, FR-013)
 
 ### Implementation
 
-- [ ] T021 [US3] In `surface/src/main/scala/ankka/surface/SurfaceEntity.scala` refuse a show whose steerer is present and blank and carry `show.steerer` into the `Showing`; in `surface/src/main/scala/ankka/surface/SurfaceEndpoint.scala` add `steerer: Option[String] = None` to `ShowBody` and pass it
-- [ ] T022 [US3] In `device/src/model.ts` add `steerer?: string` to `SurfaceModelOptions`; name it on `move` (the move's own wins), `say`, `hear` and `show`; pass the stamped move to the local fold; export nothing new from `device/src/index.ts` beyond the changed types
+- [X] T021 [US3] In `surface/src/main/scala/ankka/surface/SurfaceEntity.scala` refuse a show whose steerer is present and blank and carry `show.steerer` into the `Showing`; in `surface/src/main/scala/ankka/surface/SurfaceEndpoint.scala` add `steerer: Option[String] = None` to `ShowBody` and pass it
+- [X] T022 [US3] In `device/src/model.ts` add `steerer?: string` to `SurfaceModelOptions`; name it on `move` (the move's own wins), `say`, `hear` and `show`; pass the stamped move to the local fold; export nothing new from `device/src/index.ts` beyond the changed types
 
 **Checkpoint**: all suites green on both halves.
 

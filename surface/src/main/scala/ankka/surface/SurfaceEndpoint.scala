@@ -9,7 +9,10 @@ import ankka.sdk.ComponentClient
 
 import java.time.Clock
 
-/** Give a surface its owner and its first shape; the vocabulary's home shape when none is named. */
+/**
+ * Give a surface its owner, a person or a group, and its first shape; the vocabulary's home shape
+ * when none is named.
+ */
 final case class OpenBody(owner: String, shape: Option[String] = None)
 
 /** A move, as a device sends it: the contract's `Move`, with the time stamped by the endpoint. */
@@ -50,7 +53,14 @@ final case class SayBody(
     steerer: Option[String] = None
 )
 final case class SetFocusBody(device: String, fields: Map[String, String])
-final case class ShowBody(device: String, deviceClass: String, room: Boolean = false)
+
+/** A device showing the surface; `steerer` names whose device it is. */
+final case class ShowBody(
+    device: String,
+    deviceClass: String,
+    room: Boolean = false,
+    steerer: Option[String] = None
+)
 final case class HideBody(device: String)
 
 /** What `/say` answers: whether the words were understood, why not, and the surface now. */
@@ -157,7 +167,9 @@ final class SurfaceEndpoint(
   }
 
   postBody("/{id}/show") { (id: String, body: ShowBody) =>
-    surface(id).call(surfaces.show).invoke(Show(body.device, body.deviceClass, body.room, now))
+    surface(id)
+      .call(surfaces.show)
+      .invoke(Show(body.device, body.deviceClass, body.room, now, body.steerer))
   }
 
   postBody("/{id}/hide") { (id: String, body: HideBody) =>

@@ -5,7 +5,7 @@ import java.time.Instant
 /** The thing a shape is about, by kind and id: a theme, a market, a person. */
 final case class Anchor(kind: String, id: String)
 
-/** An act the person has begun and not committed, held so every device shows it. */
+/** An act someone has begun and not committed, held so every device shows it. */
 final case class Pending(kind: String, fields: Map[String, String])
 
 /**
@@ -116,7 +116,10 @@ enum SurfaceEvent:
   case ShowingStopped(device: String, at: Instant)
   case Closed(at: Instant)
 
-/** Give a surface its owner and its first shape; the home shape when none is named. */
+/**
+ * Give a surface its owner, a person or a group, and its first shape; the home shape when none is
+ * named.
+ */
 final case class Open(owner: String, shape: Option[String], at: Instant)
 
 /**

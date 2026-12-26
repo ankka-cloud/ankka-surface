@@ -31,6 +31,11 @@ export type SurfaceModelOptions = {
   device: string;
   /** How this device renders: "phone", "laptop", "tv" or whatever the vocabulary names. */
   deviceClass: string;
+  /**
+   * Whose device this is: named on its showing, on every move that names no steerer of its own, and
+   * on what it says and hears. None unless given.
+   */
+  steerer?: string;
   /** True when the device shows the surface where others can see. */
   room?: boolean;
   /** The vocabulary's rail length, for the local fold. 3 unless the vocabulary says. */
@@ -58,6 +63,7 @@ export class SurfaceModel {
   readonly #device: string;
   readonly #deviceClass: string;
   readonly #room: boolean;
+  readonly #steerer: string | undefined;
   readonly #railLength: number;
   readonly #fetch: typeof fetch;
   readonly #EventSource: typeof EventSource;
@@ -87,6 +93,7 @@ export class SurfaceModel {
     this.#device = options.device;
     this.#deviceClass = options.deviceClass;
     this.#room = options.room ?? false;
+    this.#steerer = options.steerer;
     this.#railLength = options.railLength ?? 3;
     // A browser's fetch must be called on the window: a detached reference throws "Illegal invocation".
     this.#fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -166,13 +173,15 @@ export class SurfaceModel {
 
   /**
    * Applies the move locally at once, by the same fold the server applies, then sends it; the
-   * server's answer replaces the local result. A refusal restores the surface as it was.
+   * server's answer replaces the local result. A refusal restores the surface as it was. The move is
+   * made by this device's steerer unless it names one itself.
    */
   async move(move: Move): Promise<Surface> {
+    const named = move.steerer === undefined ? this.#named(move) : move;
     const before = this.#surface;
-    if (before !== null) this.#set(applyMove(before, move, this.#now(), this.#railLength), "local");
+    if (before !== null) this.#set(applyMove(before, named, this.#now(), this.#railLength), "local");
     try {
-      const surface = await this.#post<Surface>("moves", move);
+      const surface = await this.#post<Surface>("moves", named);
       this.#set(surface, "answer");
       return surface;
     } catch (error) {
@@ -189,7 +198,7 @@ export class SurfaceModel {
    * words belong to while it is still being heard, so its moves share one rail entry.
    */
   async say(text: string, utterance?: string): Promise<Said> {
-    const body: Say = utterance === undefined ? { text } : { text, utterance };
+    const body: Say = this.#named(utterance === undefined ? { text } : { text, utterance });
     const sequence = ++this.#saySequence;
     const said = await this.#post<Said>("say", body);
     if (sequence !== this.#saySequence) return said;
@@ -201,7 +210,7 @@ export class SurfaceModel {
 
   /** The interpreter alone: what it would make of the words, with nothing persisted or held. */
   async hear(text: string): Promise<Heard> {
-    const body: Say = { text };
+    const body: Say = this.#named({ text });
     return this.#post<Heard>("hear", body);
   }
 
@@ -285,7 +294,7 @@ export class SurfaceModel {
 
   /** Records this device as showing the surface. */
   async show(): Promise<Surface> {
-    const body: Show = { device: this.#device, deviceClass: this.#deviceClass, room: this.#room };
+    const body: Show = this.#named({ device: this.#device, deviceClass: this.#deviceClass, room: this.#room });
     const surface = await this.#post<Surface>("show", body);
     this.#accept(surface, "answer");
     return surface;
@@ -366,6 +375,11 @@ export class SurfaceModel {
   #closeStream(): void {
     this.#stream?.close();
     this.#stream = null;
+  }
+
+  // The body with this device's steerer on it, or as it came when the device has none.
+  #named<T extends object>(body: T): T & { steerer?: string } {
+    return this.#steerer === undefined ? body : { ...body, steerer: this.#steerer };
   }
 
   async #post<T>(route: string, body: unknown): Promise<T> {
